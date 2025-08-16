@@ -105,56 +105,56 @@ api.interceptors.response.use(
 export const endpoints = {
   // Authentication
   auth: {
-    register: '/api/auth/register',
-    login: '/api/auth/login',
-    profile: '/api/auth/profile',
-    refresh: '/api/auth/refresh',
-    logout: '/api/auth/logout',
-    deleteAccount: '/api/auth/account',
+    register: '/auth/register',
+    login: '/auth/login',
+    profile: '/auth/profile',
+    refresh: '/auth/refresh',
+    logout: '/auth/logout',
+    deleteAccount: '/auth/account',
   },
   
   // Matches
   matches: {
-    list: '/api/matches',
-    create: '/api/matches',
-    getById: (id) => `/api/matches/${id}`,
-    update: (id) => `/api/matches/${id}`,
-    delete: (id) => `/api/matches/${id}`,
-    join: (id) => `/api/matches/${id}/join`,
-    leave: (id) => `/api/matches/${id}/leave`,
-    start: (id) => `/api/matches/${id}/start`,
-    complete: (id) => `/api/matches/${id}/complete`,
+    list: '/matches',
+    create: '/matches',
+    getById: (id) => `/matches/${id}`,
+    update: (id) => `/matches/${id}`,
+    delete: (id) => `/matches/${id}`,
+    join: (id) => `/matches/${id}/join`,
+    leave: (id) => `/matches/${id}/leave`,
+    start: (id) => `/matches/${id}/start`,
+    complete: (id) => `/matches/${id}/complete`,
   },
   
   // Payments
   payments: {
-    createPaymentLink: '/api/payments/create-payment-link',
-    verify: '/api/payments/verify',
-    markCash: '/api/payments/mark-cash-payment',
-    byMatch: (matchId) => `/api/payments/match/${matchId}`,
-    byUser: '/api/payments/user',
-    refund: '/api/payments/refund',
+    createPaymentLink: '/payments/create-payment-link',
+    verify: '/payments/verify',
+    markCash: '/payments/mark-cash-payment',
+    byMatch: (matchId) => `/payments/match/${matchId}`,
+    byUser: '/payments/user',
+    refund: '/payments/refund',
   },
   
   // Users
   users: {
-    matches: '/api/users/matches',
-    payments: '/api/users/payments',
-    stats: '/api/users/stats',
-    search: '/api/users/search',
-    notifications: '/api/users/notifications',
-    publicProfile: (id) => `/api/users/${id}/public`,
+    matches: '/users/matches',
+    payments: '/users/payments',
+    stats: '/users/stats',
+    search: '/users/search',
+    notifications: '/users/notifications',
+    publicProfile: (id) => `/users/${id}/public`,
   },
   
   // Admin
   admin: {
-    dashboard: '/api/admin/dashboard',
-    users: '/api/admin/users',
-    updateUser: (id) => `/api/admin/users/${id}`,
-    matches: '/api/admin/matches',
-    deleteMatch: (id) => `/api/admin/matches/${id}`,
-    payments: '/api/admin/payments',
-    analytics: '/api/admin/analytics',
+    dashboard: '/admin/dashboard',
+    users: '/admin/users',
+    updateUser: (id) => `/admin/users/${id}`,
+    matches: '/admin/matches',
+    deleteMatch: (id) => `/admin/matches/${id}`,
+    payments: '/admin/payments',
+    analytics: '/admin/analytics',
   },
 };
 
