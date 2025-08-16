@@ -1,0 +1,21 @@
+{
+  "name": "playsplit-full-stack",
+  "version": "1.0.0",
+  "description": "PlaySplit full-stack application with Vercel serverless functions",
+  "main": "api/index.js",
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "cd frontend && npm run build",
+    "start": "vercel --prod"
+  },
+  "dependencies": {
+    "mongoose": "^7.5.0",
+    "firebase-admin": "^13.4.0",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2",
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "@vercel/node": "^3.0.0"
+  }
+}
