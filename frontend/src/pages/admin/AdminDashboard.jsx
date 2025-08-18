@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Routes, Route, Link, useLocation } from 'react-router-dom';
 import {
@@ -790,11 +790,7 @@ const ViewAnalytics = () => {
   const [loading, setLoading] = useState(true);
   const [popularLocations, setPopularLocations] = useState([]);
 
-  useEffect(() => {
-    fetchAnalyticsData();
-  }, [timeRange]);
-
-  const fetchAnalyticsData = async () => {
+  const fetchAnalyticsData = useCallback(async () => {
     try {
       setLoading(true);
       const response = await api.get(`/admin/analytics?timeRange=${timeRange}`);
@@ -809,7 +805,11 @@ const ViewAnalytics = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [timeRange]);
+
+  useEffect(() => {
+    fetchAnalyticsData();
+  }, [fetchAnalyticsData]);
 
   if (loading) {
     return (
