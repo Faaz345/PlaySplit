@@ -3,14 +3,13 @@ node_modules/
 backend/node_modules/
 frontend/node_modules/
 
-# Development files
-backend/src/
+# Development files (keep backend/src/ for API functions)
 backend/.env*
-backend/package*.json
 backend/server.js
 backend/Dockerfile
 backend/render.yaml
 backend/railway.json
+backend/package*.json
 
 # Build outputs
 frontend/build/
