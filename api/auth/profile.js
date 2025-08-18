@@ -1,8 +1,93 @@
-// Import the consolidated auth handler
-const authHandler = require('../auth.js');
+// Direct auth/profile handler
+const { initializeFirebase } = require('../../backend/src/config/firebase.js');
+const { connectToDatabase } = require('../../backend/src/config/database.js');
+const User = require('../../backend/src/models/User.js');
+
+const admin = initializeFirebase();
 
 module.exports = async function handler(req, res) {
-  // Modify the request URL to simulate /api/auth/profile
-  req.url = '/api/auth/profile';
-  return await authHandler(req, res);
+  // Set CORS headers
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  
+  if (req.method === 'OPTIONS') {
+    res.status(200).end();
+    return;
+  }
+
+  if (req.method !== 'GET') {
+    return res.status(405).json({ 
+      success: false, 
+      message: 'Method not allowed' 
+    });
+  }
+
+  try {
+    await connectToDatabase();
+    
+    // Get token from Authorization header
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({
+        success: false,
+        message: 'No authorization header provided'
+      });
+    }
+
+    const token = authHeader.split(' ')[1];
+    
+    if (!admin) {
+      return res.status(503).json({ 
+        success: false, 
+        message: 'Firebase not initialized' 
+      });
+    }
+
+    // Verify Firebase token
+    const decodedToken = await admin.auth().verifyIdToken(token);
+    const { uid } = decodedToken;
+    
+    // Find user in database
+    const user = await User.findOne({ firebaseUid: uid });
+    
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+    
+    res.status(200).json({
+      success: true,
+      data: {
+        user: {
+          id: user._id,
+          uid: user.firebaseUid,
+          email: user.email,
+          name: user.name,
+          phone: user.phone,
+          profilePicture: user.profilePicture,
+          role: user.role,
+          isActive: user.isActive,
+          preferences: user.preferences,
+          stats: user.stats
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Profile fetch error:', error);
+    
+    if (error.code === 'auth/id-token-expired') {
+      return res.status(401).json({
+        success: false,
+        message: 'Token expired. Please login again.'
+      });
+    }
+    
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error: ' + error.message
+    });
+  }
 };

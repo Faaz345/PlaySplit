@@ -1,8 +1,4 @@
-// Import the consolidated auth handler
-const authHandler = require('../auth.js');
+// Direct auth/register handler (same as login)
+const loginHandler = require('./login.js');
 
-module.exports = async function handler(req, res) {
-  // Modify the request URL to simulate /api/auth/register
-  req.url = '/api/auth/register';
-  return await authHandler(req, res);
-};
+module.exports = loginHandler;
