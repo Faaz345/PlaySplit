@@ -244,9 +244,15 @@ const ManageMatches = () => {
   // GOD MODE: Force complete match with payment collection
   const forceCompleteMatch = async (matchId, collectPayments = true) => {
     try {
-      await api.post(`/admin/matches/${matchId}/force-complete`, {
+      await api.post('/admin/matches', {
+        action: 'force-complete',
+        matchId,
         collectPayments,
         sendNotifications: true
+      }, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
+        }
       });
       toast.success('Match force completed successfully!');
       fetchMatches();
@@ -284,12 +290,33 @@ const ManageMatches = () => {
 
   const updateMatchStatus = async (matchId, newStatus) => {
     try {
-      await api.put(`/matches/${matchId}`, { status: newStatus });
+      await api.put(`/admin/matches?matchId=${matchId}`, { status: newStatus }, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
+        }
+      });
       toast.success(`Match ${newStatus} successfully`);
       fetchMatches();
     } catch (error) {
       console.error('Error updating match:', error);
       toast.error('Failed to update match');
+    }
+  };
+
+  const deleteMatch = async (matchId) => {
+    if (window.confirm('Are you sure you want to delete this match? This action cannot be undone.')) {
+      try {
+        await api.delete(`/admin/matches?matchId=${matchId}`, {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
+          }
+        });
+        toast.success('Match deleted successfully');
+        fetchMatches();
+      } catch (error) {
+        console.error('Error deleting match:', error);
+        toast.error('Failed to delete match');
+      }
     }
   };
 
@@ -423,6 +450,14 @@ const ManageMatches = () => {
                             <FaTimes className="text-xs" />
                             Cancel
                           </button>
+                          <button 
+                            onClick={() => deleteMatch(match.matchId)}
+                            className="text-xs bg-red-800 hover:bg-red-900 text-white px-2 py-1 rounded flex items-center gap-1"
+                            title="Delete match permanently"
+                          >
+                            <FaTimes className="text-xs" />
+                            Delete
+                          </button>
                         </>
                       )}
                       {match.status === 'completed' && (
@@ -481,20 +516,37 @@ const ManageUsers = () => {
 
   const toggleUserStatus = async (userId) => {
     try {
-      // This would call the manage user API
+      await api.put('/admin/manage-users', {
+        userId,
+        action: 'toggle-status'
+      }, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
+        }
+      });
       toast.success('User status updated!');
       fetchUsers(); // Refresh data
     } catch (error) {
+      console.error('Error updating user status:', error);
       toast.error('Failed to update user status');
     }
   };
 
   const changeUserRole = async (userId, newRole) => {
     try {
-      // This would call the manage user API
+      await api.put('/admin/manage-users', {
+        userId,
+        action: 'change-role',
+        newRole
+      }, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
+        }
+      });
       toast.success(`User role changed to ${newRole}!`);
       fetchUsers(); // Refresh data
     } catch (error) {
+      console.error('Error changing user role:', error);
       toast.error('Failed to change user role');
     }
   };
@@ -662,8 +714,11 @@ const ViewPayments = () => {
     return payment.status === filter;
   });
 
-  const totalRevenue = payments.filter(p => p.status === 'completed').reduce((sum, p) => sum + p.amount, 0);
-  const pendingAmount = payments.filter(p => p.status === 'pending').reduce((sum, p) => sum + p.amount, 0);
+  const totalRevenue = payments.filter(p => p.status === 'paid').reduce((sum, p) => sum + (p.amount || 0), 0);
+  const pendingAmount = payments.filter(p => p.status === 'pending').reduce((sum, p) => sum + (p.amount || 0), 0);
+  const completedPayments = payments.filter(p => p.status === 'paid').length;
+  const totalPayments = payments.length;
+  const successRate = totalPayments > 0 ? Math.round((completedPayments / totalPayments) * 100) : 0;
 
   if (loading) {
     return (
@@ -708,7 +763,7 @@ const ViewPayments = () => {
         </div>
         <div className="glass p-4 rounded-xl border border-white/20">
           <p className="text-white/70 text-sm">Success Rate</p>
-          <p className="text-xl font-bold text-blue-400">85%</p>
+          <p className="text-xl font-bold text-blue-400">{successRate}%</p>
         </div>
         <div className="glass p-4 rounded-xl border border-white/20">
           <p className="text-white/70 text-sm">Failed Payments</p>
@@ -733,14 +788,14 @@ const ViewPayments = () => {
             </thead>
             <tbody>
               {filteredPayments.map((payment) => (
-                <tr key={payment.id} className="border-b border-white/10">
-                  <td className="py-4 text-white font-medium">{payment.user}</td>
-                  <td className="py-4 text-white/80">{payment.match}</td>
+                <tr key={payment._id} className="border-b border-white/10">
+                  <td className="py-4 text-white font-medium">{payment.playerName}</td>
+                  <td className="py-4 text-white/80">{payment.matchTitle}</td>
                   <td className="py-4 text-white font-medium">₹{payment.amount}</td>
                   <td className="py-4 text-white/80">{payment.method}</td>
                   <td className="py-4">
                     <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                      payment.status === 'completed' ? 'text-green-400 bg-green-400/10' :
+                      payment.status === 'paid' ? 'text-green-400 bg-green-400/10' :
                       payment.status === 'pending' ? 'text-yellow-400 bg-yellow-400/10' :
                       payment.status === 'failed' ? 'text-red-400 bg-red-400/10' :
                       'text-blue-400 bg-blue-400/10'
@@ -749,7 +804,7 @@ const ViewPayments = () => {
                     </span>
                   </td>
                   <td className="py-4 text-white/80">
-                    {new Date(payment.date).toLocaleDateString()}
+                    {new Date(payment.createdAt).toLocaleDateString()}
                   </td>
                   <td className="py-4">
                     <div className="flex items-center space-x-2">
