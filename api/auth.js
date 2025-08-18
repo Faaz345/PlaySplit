@@ -28,6 +28,14 @@ module.exports = async function handler(req, res) {
       return await handleLogin(req, res);
     } else if (path === '/profile') {
       return await handleProfile(req, res);
+    } else if (path === '/register') {
+      return await handleLogin(req, res); // Same handler as login
+    } else if (path === '/logout') {
+      return await handleLogout(req, res);
+    } else if (path === '/refresh') {
+      return await handleRefresh(req, res);
+    } else if (path === '/account') {
+      return await handleDeleteAccount(req, res);
     } else {
       return res.status(404).json({ success: false, message: 'Auth endpoint not found' });
     }
@@ -243,6 +251,170 @@ async function handleProfile(req, res) {
       return res.status(400).json({
         success: false,
         message: 'Invalid token format.'
+      });
+    }
+    
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error: ' + error.message
+    });
+  }
+}
+
+// Logout handler
+async function handleLogout(req, res) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ 
+      success: false, 
+      message: 'Method not allowed' 
+    });
+  }
+
+  // For Firebase auth, logout is handled client-side
+  // Just return success
+  res.status(200).json({
+    success: true,
+    message: 'Logout successful'
+  });
+}
+
+// Refresh handler
+async function handleRefresh(req, res) {
+  if (req.method !== 'POST') {
+    return res.status(405).json({ 
+      success: false, 
+      message: 'Method not allowed' 
+    });
+  }
+
+  try {
+    // Get token from Authorization header
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({
+        success: false,
+        message: 'No authorization header provided'
+      });
+    }
+
+    const token = authHeader.split(' ')[1];
+    
+    if (!admin) {
+      return res.status(503).json({ 
+        success: false, 
+        message: 'Firebase not initialized' 
+      });
+    }
+
+    // Verify Firebase token
+    const decodedToken = await admin.auth().verifyIdToken(token);
+    const { uid } = decodedToken;
+    
+    // Find user in database
+    const user = await User.findOne({ firebaseUid: uid });
+    
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+    
+    res.status(200).json({
+      success: true,
+      message: 'Session refreshed',
+      data: {
+        user: {
+          id: user._id,
+          uid: user.firebaseUid,
+          email: user.email,
+          name: user.name,
+          phone: user.phone,
+          profilePicture: user.profilePicture,
+          role: user.role,
+          isActive: user.isActive,
+          preferences: user.preferences,
+          stats: user.stats
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Refresh error:', error);
+    
+    if (error.code === 'auth/id-token-expired') {
+      return res.status(401).json({
+        success: false,
+        message: 'Token expired. Please login again.'
+      });
+    }
+    
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error: ' + error.message
+    });
+  }
+}
+
+// Delete account handler
+async function handleDeleteAccount(req, res) {
+  if (req.method !== 'DELETE') {
+    return res.status(405).json({ 
+      success: false, 
+      message: 'Method not allowed' 
+    });
+  }
+
+  try {
+    // Get token from Authorization header
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({
+        success: false,
+        message: 'No authorization header provided'
+      });
+    }
+
+    const token = authHeader.split(' ')[1];
+    
+    if (!admin) {
+      return res.status(503).json({ 
+        success: false, 
+        message: 'Firebase not initialized' 
+      });
+    }
+
+    // Verify Firebase token
+    const decodedToken = await admin.auth().verifyIdToken(token);
+    const { uid } = decodedToken;
+    
+    // Find and delete user from database
+    const user = await User.findOneAndDelete({ firebaseUid: uid });
+    
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+    
+    // Delete from Firebase (optional - frontend can handle this)
+    try {
+      await admin.auth().deleteUser(uid);
+    } catch (firebaseError) {
+      console.warn('Firebase user deletion failed:', firebaseError);
+    }
+    
+    res.status(200).json({
+      success: true,
+      message: 'Account deleted successfully'
+    });
+  } catch (error) {
+    console.error('Delete account error:', error);
+    
+    if (error.code === 'auth/id-token-expired') {
+      return res.status(401).json({
+        success: false,
+        message: 'Token expired. Please login again.'
       });
     }
     
