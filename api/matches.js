@@ -91,17 +91,31 @@ module.exports = async function handler(req, res) {
 
 // List matches
 async function listMatches(req, res) {
-  const matches = await Match.find({
-    status: { $in: ['open', 'started'] },
-    dateTime: { $gte: new Date() }
-  })
-  .populate('organizer', 'name profilePicture')
-  .sort({ dateTime: 1 });
+  try {
+    console.log('Listing matches...');
+    
+    // Get all matches (not just future ones) to show in development
+    const matches = await Match.find({
+      status: { $in: ['open', 'started', 'completed'] } // Include completed for testing
+    })
+    .populate('organizer', 'name profilePicture email')
+    .sort({ createdAt: -1 }) // Sort by creation time, newest first
+    .limit(50); // Limit for performance
 
-  res.status(200).json({
-    success: true,
-    data: { matches }
-  });
+    console.log('Found matches:', matches.length);
+    
+    res.status(200).json({
+      success: true,
+      data: { matches },
+      count: matches.length
+    });
+  } catch (error) {
+    console.error('List matches error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch matches: ' + error.message
+    });
+  }
 }
 
 // Create match

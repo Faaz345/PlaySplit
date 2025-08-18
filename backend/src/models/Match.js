@@ -270,6 +270,11 @@ matchSchema.index({ 'players.user': 1 });
 
 // Pre-save middleware
 matchSchema.pre('save', function(next) {
+  // Remove any matchCode field if it exists (legacy cleanup)
+  if (this.matchCode !== undefined) {
+    this.matchCode = undefined;
+  }
+  
   // Calculate cost per player based on total cost and max players
   if (this.isModified('totalCost') || this.isModified('maxPlayers')) {
     this.costPerPlayer = Math.ceil(this.totalCost / this.maxPlayers);
