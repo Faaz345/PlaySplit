@@ -24,18 +24,20 @@ module.exports = async function handler(req, res) {
     const path = url.split('?')[0].replace('/api/auth', '');
     
     // Route to appropriate handler based on path
-    if (path === '/login' || path === '') {
+    if (path.startsWith('/login')) {
       return await handleLogin(req, res);
-    } else if (path === '/profile') {
+    } else if (path.startsWith('/register')) {
+      return await handleRegister(req, res);
+    } else if (path.startsWith('/profile')) {
       return await handleProfile(req, res);
-    } else if (path === '/register') {
-      return await handleLogin(req, res); // Same handler as login
-    } else if (path === '/logout') {
-      return await handleLogout(req, res);
-    } else if (path === '/refresh') {
+    } else if (path.startsWith('/refresh')) {
       return await handleRefresh(req, res);
-    } else if (path === '/account') {
-      return await handleDeleteAccount(req, res);
+    } else if (path.startsWith('/logout')) {
+      return await handleLogout(req, res);
+    } else if (path.startsWith('/account')) {
+      return await handleAccount(req, res);
+    } else if (path === '' || path === '/') {
+      return await handleAuthInfo(req, res);
     } else {
       return res.status(404).json({ success: false, message: 'Auth endpoint not found' });
     }
@@ -50,7 +52,23 @@ module.exports = async function handler(req, res) {
   }
 };
 
-// Login handler
+// Authentication helper
+async function authenticate(req) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    throw new Error('No authorization header provided');
+  }
+
+  const token = authHeader.split(' ')[1];
+  const decodedToken = await admin.auth().verifyIdToken(token);
+  const user = await User.findOne({ firebaseUid: decodedToken.uid });
+  
+  if (!user) {
+    throw new Error('User not found');
+  }
+  
+  return user;
+}
 async function handleLogin(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ 
@@ -355,72 +373,28 @@ async function handleRefresh(req, res) {
   }
 }
 
-// Delete account handler
-async function handleDeleteAccount(req, res) {
-  if (req.method !== 'DELETE') {
-    return res.status(405).json({ 
-      success: false, 
-      message: 'Method not allowed' 
-    });
-  }
+// Register handler (same as login since we use Firebase Auth)
+async function handleRegister(req, res) {
+  return handleLogin(req, res);
+}
 
+// Account handler
+async function handleAccount(req, res) {
+  return handleProfile(req, res);
+}
+
+// Auth info handler
+async function handleAuthInfo(req, res) {
   try {
-    // Get token from Authorization header
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({
-        success: false,
-        message: 'No authorization header provided'
-      });
-    }
-
-    const token = authHeader.split(' ')[1];
-    
-    if (!admin) {
-      return res.status(503).json({ 
-        success: false, 
-        message: 'Firebase not initialized' 
-      });
-    }
-
-    // Verify Firebase token
-    const decodedToken = await admin.auth().verifyIdToken(token);
-    const { uid } = decodedToken;
-    
-    // Find and delete user from database
-    const user = await User.findOneAndDelete({ firebaseUid: uid });
-    
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found'
-      });
-    }
-    
-    // Delete from Firebase (optional - frontend can handle this)
-    try {
-      await admin.auth().deleteUser(uid);
-    } catch (firebaseError) {
-      console.warn('Firebase user deletion failed:', firebaseError);
-    }
-    
-    res.status(200).json({
+    const user = await authenticate(req);
+    return res.status(200).json({
       success: true,
-      message: 'Account deleted successfully'
+      data: { user, authenticated: true }
     });
   } catch (error) {
-    console.error('Delete account error:', error);
-    
-    if (error.code === 'auth/id-token-expired') {
-      return res.status(401).json({
-        success: false,
-        message: 'Token expired. Please login again.'
-      });
-    }
-    
-    res.status(500).json({
-      success: false,
-      message: 'Internal server error: ' + error.message
+    return res.status(200).json({
+      success: true,
+      data: { authenticated: false }
     });
   }
 }
