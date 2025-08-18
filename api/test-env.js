@@ -1,3 +1,6 @@
+const { initializeFirebase } = require('../backend/src/config/firebase.js');
+const { connectToDatabase } = require('../backend/src/config/database.js');
+
 module.exports = async function handler(req, res) {
   // Set CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -18,9 +21,41 @@ module.exports = async function handler(req, res) {
     JWT_SECRET: process.env.JWT_SECRET ? 'SET' : 'NOT SET',
   };
 
+  // Test Firebase initialization
+  let firebaseStatus = 'NOT INITIALIZED';
+  let firebaseError = null;
+  try {
+    const admin = initializeFirebase();
+    firebaseStatus = admin ? 'INITIALIZED' : 'FAILED';
+  } catch (error) {
+    firebaseStatus = 'ERROR';
+    firebaseError = error.message;
+  }
+
+  // Test MongoDB connection
+  let mongoStatus = 'NOT CONNECTED';
+  let mongoError = null;
+  try {
+    await connectToDatabase();
+    mongoStatus = 'CONNECTED';
+  } catch (error) {
+    mongoStatus = 'ERROR';
+    mongoError = error.message;
+  }
+
   res.status(200).json({
     success: true,
-    message: 'Environment variable status',
-    data: envStatus
+    message: 'System status check',
+    data: {
+      environment: envStatus,
+      firebase: {
+        status: firebaseStatus,
+        error: firebaseError
+      },
+      mongodb: {
+        status: mongoStatus,
+        error: mongoError
+      }
+    }
   });
 };
