@@ -42,7 +42,7 @@ const MatchesPage = () => {
   const fetchMatches = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/api/matches');
+      const response = await api.get('/matches');
       
       if (response.data.success) {
         const matchesData = response.data.data?.matches || [];

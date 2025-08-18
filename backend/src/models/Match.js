@@ -23,7 +23,7 @@ const playerParticipationSchema = new mongoose.Schema({
   },
   paymentMethod: {
     type: String,
-    enum: ['upi', 'cash', 'card', 'wallet'],
+    enum: ['upi', 'cash', 'card', 'wallet', null],
     default: null
   },
   amountToPay: {

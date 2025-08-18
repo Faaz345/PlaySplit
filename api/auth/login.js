@@ -1,9 +1,11 @@
 // Vercel serverless function for auth login
-import { auth } from '../../backend/src/config/firebase.js';
-import { connectToDatabase } from '../../backend/src/config/database.js';
-import User from '../../backend/src/models/User.js';
+const { initializeFirebase } = require('../../backend/src/config/firebase.js');
+const { connectToDatabase } = require('../../backend/src/config/database.js');
+const User = require('../../backend/src/models/User.js');
 
-export default async function handler(req, res) {
+const admin = initializeFirebase();
+
+module.exports = async function handler(req, res) {
   // Set CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
@@ -22,8 +24,6 @@ export default async function handler(req, res) {
   }
 
   try {
-    await connectToDatabase();
-    
     const { idToken } = req.body;
     
     if (!idToken) {
@@ -33,31 +33,72 @@ export default async function handler(req, res) {
       });
     }
 
+    if (!admin) {
+      return res.status(503).json({ 
+        success: false, 
+        message: 'Firebase not initialized' 
+      });
+    }
+
     // Verify Firebase token
-    const decodedToken = await auth.verifyIdToken(idToken);
-    const { uid, email, name, picture } = decodedToken;
+    const decodedToken = await admin.auth().verifyIdToken(idToken);
+    const { uid, email, name, picture, firebase } = decodedToken;
+    
+    // Determine auth provider from Firebase token
+    let authProvider = 'email'; // default
+    if (firebase?.sign_in_provider) {
+      if (firebase.sign_in_provider === 'google.com') {
+        authProvider = 'google';
+      } else if (firebase.sign_in_provider === 'password') {
+        authProvider = 'email';
+      }
+    }
+    
+    // Connect to database
+    await connectToDatabase();
     
     // Find or create user in database
     let user = await User.findOne({ firebaseUid: uid });
+    let isNewUser = false;
     
     if (!user) {
-      // Create new user
+      // Create new user with all required fields
       user = new User({
         firebaseUid: uid,
         email,
         name: name || email.split('@')[0],
-        profilePicture: picture,
-        role: 'user',
+        phone: '',
+        profilePicture: picture || '',
+        authProvider,
+        role: 'player', // Use correct enum value
         isActive: true,
-        createdAt: new Date(),
-        updatedAt: new Date()
+        preferences: {
+          notifications: {
+            email: true,
+            push: true
+          },
+          preferredPaymentMethod: 'upi'
+        },
+        stats: {
+          matchesPlayed: 0,
+          matchesOrganized: 0,
+          totalPaid: 0,
+          averageRating: 0
+        }
       });
       
       await user.save();
+      isNewUser = true;
     } else {
-      // Update existing user info
+      // Update existing user info and ensure authProvider is set
       user.name = name || user.name;
       user.profilePicture = picture || user.profilePicture;
+      
+      // Set authProvider if not already set (for existing users)
+      if (!user.authProvider) {
+        user.authProvider = authProvider;
+      }
+      
       user.lastLogin = new Date();
       user.updatedAt = new Date();
       
@@ -76,7 +117,8 @@ export default async function handler(req, res) {
           profilePicture: user.profilePicture,
           role: user.role,
           isActive: user.isActive
-        }
+        },
+        isNewUser
       }
     });
   } catch (error) {
@@ -98,7 +140,7 @@ export default async function handler(req, res) {
     
     res.status(500).json({
       success: false,
-      message: 'Internal server error'
+      message: 'Internal server error: ' + error.message
     });
   }
 }

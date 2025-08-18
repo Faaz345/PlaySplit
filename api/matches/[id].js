@@ -1,67 +1,12 @@
 // Vercel serverless function for individual match
-import mongoose from 'mongoose';
+const { initializeFirebase } = require('../../backend/src/config/firebase.js');
+const { connectToDatabase } = require('../../backend/src/config/database.js');
+const Match = require('../../backend/src/models/Match.js');
+const User = require('../../backend/src/models/User.js');
 
-let cached = global.mongoose;
+const admin = initializeFirebase();
 
-if (!cached) {
-  cached = global.mongoose = { conn: null, promise: null };
-}
-
-async function connectToDatabase() {
-  if (cached.conn) {
-    return cached.conn;
-  }
-
-  if (!cached.promise) {
-    const opts = {
-      bufferCommands: false,
-    };
-
-    cached.promise = mongoose.connect(process.env.MONGODB_URI, opts).then((mongoose) => {
-      return mongoose;
-    });
-  }
-
-  try {
-    cached.conn = await cached.promise;
-  } catch (e) {
-    cached.promise = null;
-    throw e;
-  }
-
-  return cached.conn;
-}
-
-// Match schema (same as in index.js)
-const matchSchema = new mongoose.Schema({
-  matchId: { type: String, required: true, unique: true },
-  title: { type: String, required: true },
-  organizer: { type: String, required: true },
-  venue: {
-    name: { type: String, required: true },
-    address: { type: String, required: true }
-  },
-  dateTime: { type: Date, required: true },
-  duration: { type: Number, required: true },
-  maxPlayers: { type: Number, required: true },
-  costPerPlayer: { type: Number, default: 0 },
-  status: { 
-    type: String, 
-    enum: ['open', 'started', 'completed', 'cancelled'], 
-    default: 'open' 
-  },
-  isQuickMatch: { type: Boolean, default: false },
-  players: [{
-    user: { type: String, required: true },
-    joinedAt: { type: Date, default: Date.now },
-    status: { type: String, enum: ['joined', 'opted-out'], default: 'joined' },
-    paymentStatus: { type: String, enum: ['pending', 'paid'], default: 'pending' }
-  }]
-}, { timestamps: true });
-
-const Match = mongoose.models.Match || mongoose.model('Match', matchSchema);
-
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   const { id } = req.query;
   
   // Set CORS headers
@@ -78,8 +23,10 @@ export default async function handler(req, res) {
     await connectToDatabase();
 
     if (req.method === 'GET') {
-      // Get single match by ID
-      const match = await Match.findOne({ matchId: id });
+      // Get single match by ID with populated user data
+      const match = await Match.findOne({ matchId: id })
+        .populate('organizer', 'name email')
+        .populate('players.user', 'name email');
       
       if (!match) {
         return res.status(404).json({
@@ -113,6 +60,141 @@ export default async function handler(req, res) {
         success: true,
         data: { match }
       });
+    }
+    else if (req.method === 'POST') {
+      // Handle match actions (join, leave, etc.)
+      const { action } = req.body;
+      const token = req.headers.authorization?.replace('Bearer ', '');
+      
+      if (!token) {
+        return res.status(401).json({
+          success: false,
+          message: 'Authentication required'
+        });
+      }
+
+      // Verify Firebase token and get user
+      const decodedToken = await admin.auth().verifyIdToken(token);
+      const user = await User.findOne({ firebaseUid: decodedToken.uid });
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found'
+        });
+      }
+
+      // Find the match
+      const match = await Match.findOne({ matchId: id });
+      if (!match) {
+        return res.status(404).json({
+          success: false,
+          message: 'Match not found'
+        });
+      }
+
+      if (action === 'join') {
+        // Join match logic
+        if (match.status !== 'open' && match.status !== 'upcoming') {
+          return res.status(400).json({
+            success: false,
+            message: 'Match is not open for joining'
+          });
+        }
+
+        if (match.players && match.players.length >= match.maxPlayers) {
+          return res.status(400).json({
+            success: false,
+            message: 'Match is full'
+          });
+        }
+
+        const isAlreadyJoined = match.players && match.players.some(player =>
+          player.user && player.user.toString() === user._id.toString()
+        );
+
+        if (isAlreadyJoined) {
+          return res.status(400).json({
+            success: false,
+            message: 'You are already joined this match'
+          });
+        }
+
+        if (!match.players) {
+          match.players = [];
+        }
+
+        const playerData = {
+          user: user._id,
+          joinedAt: new Date(),
+          paymentStatus: match.costPerPlayer > 0 ? 'pending' : 'paid',
+          amountToPay: match.costPerPlayer || 0,
+          paidAmount: match.costPerPlayer > 0 ? 0 : match.costPerPlayer || 0
+        };
+        
+        if (match.costPerPlayer > 0) {
+          playerData.paymentMethod = 'upi';
+        }
+        
+        match.players.push(playerData);
+        await match.save();
+
+        user.stats.matchesPlayed = (user.stats.matchesPlayed || 0) + 1;
+        await user.save();
+
+        const updatedMatch = await Match.findOne({ matchId: id })
+          .populate('organizer', 'name email')
+          .populate('players.user', 'name email');
+
+        res.status(200).json({
+          success: true,
+          message: 'Successfully joined the match',
+          data: { match: updatedMatch }
+        });
+        
+      } else if (action === 'leave') {
+        // Leave match logic
+        if (match.status === 'completed' || match.status === 'cancelled') {
+          return res.status(400).json({
+            success: false,
+            message: 'Cannot leave a completed or cancelled match'
+          });
+        }
+
+        const playerIndex = match.players.findIndex(player =>
+          player.user && player.user.toString() === user._id.toString()
+        );
+
+        if (playerIndex === -1) {
+          return res.status(400).json({
+            success: false,
+            message: 'You are not part of this match'
+          });
+        }
+
+        match.players.splice(playerIndex, 1);
+        await match.save();
+
+        if (user.stats.matchesPlayed > 0) {
+          user.stats.matchesPlayed = user.stats.matchesPlayed - 1;
+        }
+        await user.save();
+
+        const updatedMatch = await Match.findOne({ matchId: id })
+          .populate('organizer', 'name email')
+          .populate('players.user', 'name email');
+
+        res.status(200).json({
+          success: true,
+          message: 'Successfully left the match',
+          data: { match: updatedMatch }
+        });
+        
+      } else {
+        res.status(400).json({
+          success: false,
+          message: 'Invalid action'
+        });
+      }
     }
     else if (req.method === 'DELETE') {
       // Delete match

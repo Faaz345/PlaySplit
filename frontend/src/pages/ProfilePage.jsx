@@ -79,15 +79,7 @@ const ProfilePage = () => {
       }
     } catch (error) {
       console.error('Fetch user stats error:', error);
-      // Demo data
-      setStats({
-        totalMatches: 15,
-        totalSpent: 3200,
-        upcomingMatches: 3,
-        completedMatches: 12,
-        winRate: 75,
-        avgRating: 4.5
-      });
+      toast.error('Could not fetch user stats'); // Notify user
     } finally {
       setLoading(false);
     }
@@ -102,42 +94,7 @@ const ProfilePage = () => {
       }
     } catch (error) {
       console.error('Fetch match history error:', error);
-      // Demo data
-      const demoMatches = [
-        {
-          _id: '1',
-          title: 'Sunday Evening Football',
-          location: 'Central Park Ground',
-          dateTime: new Date(Date.now() + 86400000),
-          status: 'upcoming',
-          paymentStatus: 'completed',
-          costPerPlayer: 200,
-          organizer: 'John Doe'
-        },
-        {
-          _id: '2',
-          title: 'Weekend Warriors Match',
-          location: 'Sports Complex Arena',
-          dateTime: new Date(Date.now() - 86400000),
-          status: 'completed',
-          paymentStatus: 'completed',
-          costPerPlayer: 150,
-          organizer: 'Jane Smith',
-          result: 'won'
-        },
-        {
-          _id: '3',
-          title: 'Friday Night Lights',
-          location: 'Community Field',
-          dateTime: new Date(Date.now() - 172800000),
-          status: 'completed',
-          paymentStatus: 'completed',
-          costPerPlayer: 100,
-          organizer: 'Mike Johnson',
-          result: 'lost'
-        }
-      ];
-      setMatchHistory(demoMatches);
+      toast.error('Could not fetch match history');
     }
   };
 
@@ -566,7 +523,7 @@ const ProfilePage = () => {
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-white/70">This Month</span>
-                      <span className="text-grass-400 font-medium">₹450</span>
+                      <span className="text-grass-400 font-medium">₹{stats?.monthlySpent || 0}</span>
                     </div>
                   </div>
                 </div>

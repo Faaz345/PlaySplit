@@ -106,7 +106,7 @@ const CreateMatchPage = () => {
         matchData.turfType = 'full';
       }
 
-      const response = await api.post('/api/matches', matchData);
+      const response = await api.post('/matches', matchData);
       
       if (response.data.success) {
         toast.success(isQuickMatch ? 'Quick match created successfully!' : 'Match created successfully!');

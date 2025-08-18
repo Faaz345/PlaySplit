@@ -59,65 +59,7 @@ const PaymentsPage = () => {
       }
     } catch (error) {
       console.error('Fetch payments error:', error);
-      // For demo purposes, let's create some sample payment data
-      const samplePayments = [
-        {
-          _id: '1',
-          amount: 200,
-          status: 'completed',
-          type: 'match_fee',
-          matchTitle: 'Sunday Evening Football',
-          matchDate: new Date(Date.now() + 86400000),
-          createdAt: new Date(Date.now() - 3600000),
-          paymentMethod: 'UPI',
-          transactionId: 'TXN001234567'
-        },
-        {
-          _id: '2',
-          amount: 150,
-          status: 'completed',
-          type: 'match_fee',
-          matchTitle: 'Weekend Warriors Match',
-          matchDate: new Date(Date.now() + 172800000),
-          createdAt: new Date(Date.now() - 86400000),
-          paymentMethod: 'Credit Card',
-          transactionId: 'TXN001234568'
-        },
-        {
-          _id: '3',
-          amount: 100,
-          status: 'pending',
-          type: 'match_fee',
-          matchTitle: 'Midweek Challenge',
-          matchDate: new Date(Date.now() + 259200000),
-          createdAt: new Date(Date.now() - 1800000),
-          paymentMethod: 'UPI',
-          transactionId: 'TXN001234569'
-        },
-        {
-          _id: '4',
-          amount: 75,
-          status: 'completed',
-          type: 'refund',
-          matchTitle: 'Cancelled Match',
-          matchDate: new Date(Date.now() - 172800000),
-          createdAt: new Date(Date.now() - 86400000),
-          paymentMethod: 'UPI',
-          transactionId: 'REF001234567'
-        },
-        {
-          _id: '5',
-          amount: 250,
-          status: 'failed',
-          type: 'match_fee',
-          matchTitle: 'Championship Final',
-          matchDate: new Date(Date.now() + 345600000),
-          createdAt: new Date(Date.now() - 900000),
-          paymentMethod: 'Debit Card',
-          transactionId: 'TXN001234570'
-        }
-      ];
-      setPayments(samplePayments);
+      toast.error('Could not fetch payments data');
     } finally {
       setLoading(false);
     }

@@ -36,7 +36,7 @@ const userSchema = new mongoose.Schema({
   authProvider: {
     type: String,
     enum: ['google', 'email'],
-    required: true
+    default: 'email'
   },
   isActive: {
     type: Boolean,

@@ -1,67 +1,12 @@
 // Vercel serverless function for matches
-import mongoose from 'mongoose';
+const { initializeFirebase } = require('../../backend/src/config/firebase.js');
+const { connectToDatabase } = require('../../backend/src/config/database.js');
+const Match = require('../../backend/src/models/Match.js');
+const User = require('../../backend/src/models/User.js');
 
-let cached = global.mongoose;
+const admin = initializeFirebase();
 
-if (!cached) {
-  cached = global.mongoose = { conn: null, promise: null };
-}
-
-async function connectToDatabase() {
-  if (cached.conn) {
-    return cached.conn;
-  }
-
-  if (!cached.promise) {
-    const opts = {
-      bufferCommands: false,
-    };
-
-    cached.promise = mongoose.connect(process.env.MONGODB_URI, opts).then((mongoose) => {
-      return mongoose;
-    });
-  }
-
-  try {
-    cached.conn = await cached.promise;
-  } catch (e) {
-    cached.promise = null;
-    throw e;
-  }
-
-  return cached.conn;
-}
-
-// Match schema
-const matchSchema = new mongoose.Schema({
-  matchId: { type: String, required: true, unique: true },
-  title: { type: String, required: true },
-  organizer: { type: String, required: true },
-  venue: {
-    name: { type: String, required: true },
-    address: { type: String, required: true }
-  },
-  dateTime: { type: Date, required: true },
-  duration: { type: Number, required: true },
-  maxPlayers: { type: Number, required: true },
-  costPerPlayer: { type: Number, default: 0 },
-  status: { 
-    type: String, 
-    enum: ['open', 'started', 'completed', 'cancelled'], 
-    default: 'open' 
-  },
-  isQuickMatch: { type: Boolean, default: false },
-  players: [{
-    user: { type: String, required: true },
-    joinedAt: { type: Date, default: Date.now },
-    status: { type: String, enum: ['joined', 'opted-out'], default: 'joined' },
-    paymentStatus: { type: String, enum: ['pending', 'paid'], default: 'pending' }
-  }]
-}, { timestamps: true });
-
-const Match = mongoose.models.Match || mongoose.model('Match', matchSchema);
-
-export default async function handler(req, res) {
+module.exports = async function handler(req, res) {
   // Set CORS headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');

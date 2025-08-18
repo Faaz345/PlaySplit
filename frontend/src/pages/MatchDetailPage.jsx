@@ -50,7 +50,7 @@ const MatchDetailPage = () => {
   const fetchMatchDetails = async () => {
     try {
       setLoading(true);
-      const response = await api.get(`/api/matches/${id}`);
+      const response = await api.get(`/matches/${id}`);
       
       if (response.data.success) {
         const matchData = response.data.data?.match;
@@ -107,7 +107,7 @@ const MatchDetailPage = () => {
 
     try {
       setJoinLoading(true);
-      const response = await api.post(`/api/matches/${id}/join`);
+      const response = await api.post(`/matches/${id}/join`);
       
       if (response.data.success) {
         toast.success('Successfully joined the match!');
@@ -127,7 +127,7 @@ const MatchDetailPage = () => {
   const handleLeaveMatch = async () => {
     try {
       setJoinLoading(true);
-      const response = await api.post(`/api/matches/${id}/leave`);
+      const response = await api.post(`/matches/${id}/leave`);
       
       if (response.data.success) {
         toast.success('Left the match successfully');
@@ -195,7 +195,7 @@ const MatchDetailPage = () => {
         description: `Payment for ${match.title}`
       };
 
-      const response = await api.post('/api/payments/create-payment-link', paymentData);
+      const response = await api.post('/payments/create-payment-link', paymentData);
       
       if (response.data.success) {
         const paymentLink = response.data.data.paymentLink;
@@ -207,10 +207,7 @@ const MatchDetailPage = () => {
       }
     } catch (error) {
       console.error('Payment creation error:', error);
-      // For demo purposes, show a mock payment URL
-      const mockPaymentUrl = `https://checkout.razorpay.com/v1/checkout.html?payment_id=${Date.now()}`;
-      window.open(mockPaymentUrl, '_blank');
-      toast.success('Payment link opened in new tab');
+      toast.error('Failed to create payment link. Please try again.');
     }
   };
 
