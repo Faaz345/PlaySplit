@@ -106,40 +106,115 @@ async function listMatches(req, res) {
 
 // Create match
 async function createMatch(req, res) {
-  const user = await authenticate(req);
-  const matchData = { ...req.body, organizer: user._id };
-  
-  // Generate unique match ID using UUID
-  const { v4: uuidv4 } = require('uuid');
-  matchData.matchId = uuidv4().substr(0, 8).toUpperCase();
-  
-  // Set defaults for quick matches
-  if (matchData.isQuickMatch) {
-    matchData.status = 'started';
-    matchData.dateTime = matchData.dateTime || new Date();
-    matchData.venue = matchData.venue || { name: 'TBD', address: 'To be determined' };
-    matchData.duration = matchData.duration || 90;
-    matchData.maxPlayers = matchData.maxPlayers || 100;
-    matchData.costPerPlayer = matchData.costPerPlayer || 0;
-    matchData.totalCost = matchData.costPerPlayer * matchData.maxPlayers;
-  } else {
-    // Ensure required fields are present for regular matches
-    if (!matchData.title || !matchData.venue?.name || !matchData.dateTime) {
+  try {
+    const user = await authenticate(req);
+    const matchData = { ...req.body, organizer: user._id };
+    
+    console.log('Creating match with data:', matchData);
+    console.log('User creating match:', user._id);
+    
+    // Generate unique match ID - use simple method to avoid UUID issues
+    matchData.matchId = Math.random().toString(36).substring(2, 10).toUpperCase();
+    
+    // Set defaults and ensure all required fields
+    if (matchData.isQuickMatch) {
+      // Quick match defaults
+      matchData.title = matchData.title || `Quick Match ${matchData.matchId}`;
+      matchData.status = 'started';
+      matchData.dateTime = new Date();
+      matchData.venue = { 
+        name: 'TBD', 
+        address: 'To be determined' 
+      };
+      matchData.duration = 90;
+      matchData.maxPlayers = 100;
+      matchData.costPerPlayer = 0;
+      matchData.totalCost = 0;
+      matchData.turfType = 'full';
+    } else {
+      // Regular match validation and defaults
+      if (!matchData.title) {
+        return res.status(400).json({
+          success: false,
+          message: 'Match title is required'
+        });
+      }
+      
+      if (!matchData.venue || !matchData.venue.name) {
+        return res.status(400).json({
+          success: false,
+          message: 'Venue name is required'
+        });
+      }
+      
+      if (!matchData.venue.address) {
+        return res.status(400).json({
+          success: false,
+          message: 'Venue address is required'
+        });
+      }
+      
+      if (!matchData.dateTime) {
+        return res.status(400).json({
+          success: false,
+          message: 'Match date and time is required'
+        });
+      }
+      
+      // Set defaults for regular matches
+      matchData.status = matchData.status || 'open';
+      matchData.duration = matchData.duration || 90;
+      matchData.turfType = matchData.turfType || 'full';
+      matchData.maxPlayers = matchData.maxPlayers || 14;
+      matchData.costPerPlayer = matchData.costPerPlayer || 0;
+      matchData.totalCost = matchData.totalCost || 0;
+    }
+
+    // Common defaults
+    matchData.players = [];
+    matchData.description = matchData.description || '';
+    matchData.paymentSettings = {
+      allowCashPayment: true,
+      allowOnlinePayment: true,
+      paymentDeadline: null,
+      lateJoinAllowed: true,
+      refundPolicy: 'no-refund'
+    };
+    matchData.gameSettings = {
+      teamFormation: '5v5',
+      matchType: 'casual',
+      rules: []
+    };
+    
+    console.log('Final match data before save:', JSON.stringify(matchData, null, 2));
+    
+    const newMatch = new Match(matchData);
+    await newMatch.save();
+    
+    console.log('Match saved successfully:', newMatch._id);
+
+    res.status(201).json({
+      success: true,
+      message: matchData.isQuickMatch ? 'Quick match created successfully!' : 'Match created successfully!',
+      data: { match: newMatch }
+    });
+  } catch (error) {
+    console.error('Create match error:', error);
+    
+    // Handle validation errors
+    if (error.name === 'ValidationError') {
+      const validationErrors = Object.values(error.errors).map(err => err.message);
       return res.status(400).json({
         success: false,
-        message: 'Missing required fields for regular match'
+        message: 'Validation failed: ' + validationErrors.join(', ')
       });
     }
+    
+    res.status(500).json({
+      success: false,
+      message: 'Failed to create match: ' + error.message
+    });
   }
-
-  const newMatch = new Match(matchData);
-  await newMatch.save();
-
-  res.status(201).json({
-    success: true,
-    message: matchData.isQuickMatch ? 'Quick match created successfully' : 'Match created successfully',
-    data: { match: newMatch }
-  });
 }
 
 // Get specific match

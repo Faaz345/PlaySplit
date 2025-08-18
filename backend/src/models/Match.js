@@ -59,7 +59,7 @@ const matchSchema = new mongoose.Schema({
     type: String,
     required: true,
     unique: true,
-    default: () => uuidv4().substr(0, 8).toUpperCase()
+    default: () => uuidv4().substring(0, 8).toUpperCase()
   },
   title: {
     type: String,
