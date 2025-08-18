@@ -23,6 +23,10 @@ googleProvider.setCustomParameters({
   prompt: 'select_account'
 });
 
+// Add additional configuration for popup handling
+googleProvider.addScope('email');
+googleProvider.addScope('profile');
+
 // Initialize Analytics (only in production)
 export const analytics = process.env.NODE_ENV === 'production' ? getAnalytics(app) : null;
 
