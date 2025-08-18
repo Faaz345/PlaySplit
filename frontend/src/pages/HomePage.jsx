@@ -43,10 +43,10 @@ const HomePage = () => {
   ];
 
   const stats = [
-    { number: '500+', label: 'Matches Organized' },
-    { number: '2000+', label: 'Happy Players' },
-    { number: '50+', label: 'Football Turfs' },
-    { number: '₹5L+', label: 'Payments Processed' }
+    { number: '50+', label: 'Matches Created' },
+    { number: '200+', label: 'Active Users' },
+    { number: '15+', label: 'Cities' },
+    { number: '₹50K+', label: 'Transactions' }
   ];
 
   return (

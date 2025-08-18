@@ -116,7 +116,7 @@ const PaymentsPage = () => {
   };
 
   const calculateStats = () => {
-    const completedPayments = payments.filter(p => p.status === 'completed' && p.type === 'match_fee');
+    const completedPayments = payments.filter(p => p.status === 'paid' && p.type === 'match_fee');
     const totalSpent = completedPayments.reduce((sum, payment) => sum + payment.amount, 0);
     const totalMatches = completedPayments.length;
     const pendingPayments = payments.filter(p => p.status === 'pending').length;
@@ -132,6 +132,7 @@ const PaymentsPage = () => {
 
   const getStatusColor = (status) => {
     switch (status) {
+      case 'paid':
       case 'completed':
         return 'text-green-400 bg-green-400/10';
       case 'pending':
@@ -145,6 +146,7 @@ const PaymentsPage = () => {
 
   const getStatusIcon = (status) => {
     switch (status) {
+      case 'paid':
       case 'completed':
         return <FaCheck />;
       case 'pending':
@@ -315,7 +317,7 @@ const PaymentsPage = () => {
                     className="w-full px-3 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-grass-400"
                   >
                     <option value="all">All Status</option>
-                    <option value="completed">Completed</option>
+                    <option value="paid">Paid</option>
                     <option value="pending">Pending</option>
                     <option value="failed">Failed</option>
                   </select>
@@ -424,14 +426,14 @@ const PaymentsPage = () => {
                     <div className="text-right">
                       <p className={`text-2xl font-bold ${
                         payment.type === 'refund' ? 'text-blue-400' : 
-                        payment.status === 'completed' ? 'text-green-400' : 'text-white'
+                        (payment.status === 'paid' || payment.status === 'completed') ? 'text-green-400' : 'text-white'
                       }`}>
                         {payment.type === 'refund' ? '+' : '-'}₹{payment.amount}
                       </p>
                       <p className="text-white/60 text-sm capitalize">{payment.type.replace('_', ' ')}</p>
                     </div>
 
-                    {payment.status === 'completed' && (
+                    {(payment.status === 'paid' || payment.status === 'completed') && (
                       <button
                         onClick={() => downloadReceipt(payment._id)}
                         className="glass border border-white/20 hover:border-grass-400/50 text-white p-3 rounded-lg transition-all duration-300 hover:bg-grass-500/10 group"

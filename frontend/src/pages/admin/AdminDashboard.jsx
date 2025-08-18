@@ -37,34 +37,43 @@ const DashboardOverview = () => {
     try {
       setLoading(true);
       
-      // Fetch matches data
-      const matchesResponse = await api.get('/matches');
-      if (matchesResponse.data.success) {
-        const matches = matchesResponse.data.data.matches;
-        setRecentMatches(matches.slice(0, 5));
-        
-        setStats(prev => ({
-          ...prev,
-          totalMatches: matches.length,
-          activeMatches: matches.filter(m => m.status === 'open').length,
-          totalRevenue: matches.reduce((sum, m) => sum + (m.totalCost || 0), 0)
-        }));
+      // Fetch matches data with error handling
+      try {
+        const matchesResponse = await api.get('/matches');
+        if (matchesResponse.data.success) {
+          const matches = matchesResponse.data.data.matches;
+          setRecentMatches(matches.slice(0, 5));
+          
+          setStats(prev => ({
+            ...prev,
+            totalMatches: matches.length,
+            activeMatches: matches.filter(m => m.status === 'open').length,
+            totalRevenue: matches.reduce((sum, m) => sum + (m.totalCost || 0), 0)
+          }));
+        }
+      } catch (matchError) {
+        console.error('Error fetching matches:', matchError);
+        setRecentMatches([]);
       }
       
-      // Fetch real user data from admin users endpoint
-      const usersResponse = await api.get('/admin/users');
-      if (usersResponse.data.success) {
-        const users = usersResponse.data.data.users;
-        setStats(prev => ({
-          ...prev,
-          totalUsers: users.length,
-          pendingPayments: 0 // Calculate from real payment data if needed
-        }));
+      // Fetch real user data from admin users endpoint with error handling
+      try {
+        const usersResponse = await api.get('/admin/users');
+        if (usersResponse.data.success) {
+          const users = usersResponse.data.data.users;
+          setStats(prev => ({
+            ...prev,
+            totalUsers: users.length,
+            pendingPayments: 0 // Calculate from real payment data if needed
+          }));
+        }
+      } catch (userError) {
+        console.error('Error fetching users:', userError);
       }
       
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
-      toast.error('Failed to load dashboard data');
+      toast.error('Some dashboard data may not be available');
     } finally {
       setLoading(false);
     }
@@ -262,31 +271,62 @@ const ManageMatches = () => {
     }
   };
 
-  // GOD MODE: Remove player from match with payment enforcement (Future feature)
-  // const removePlayer = async (matchId, userId, reason, forcePayment = false) => {
-  //   try {
-  //     await api.delete(`/admin/matches/${matchId}/remove-player`, {
-  //       data: { userId, reason, forcePayment }
-  //     });
-  //     toast.success('Player removed successfully!');
-  //     fetchMatches();
-  //   } catch (error) {
-  //     console.error('Error removing player:', error);
-  //     toast.error('Failed to remove player');
-  //   }
-  // };
+  // GOD MODE: Remove player from match with payment enforcement
+  // eslint-disable-next-line no-unused-vars
+  const removePlayer = async (matchId, userId, reason = 'Removed by admin', forcePayment = false) => {
+    if (window.confirm('Are you sure you want to remove this player from the match?')) {
+      try {
+        await api.delete(`/admin/matches/${matchId}/remove-player`, {
+          data: { userId, reason, forcePayment },
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
+          }
+        });
+        toast.success('Player removed successfully!');
+        fetchMatches();
+      } catch (error) {
+        console.error('Error removing player:', error);
+        toast.error('Failed to remove player');
+      }
+    }
+  };
 
-  // GOD MODE: Edit match details (Future feature)
-  // const editMatch = async (matchId, updates) => {
-  //   try {
-  //     await api.put(`/admin/matches/edit?matchId=${matchId}`, updates);
-  //     toast.success('Match updated successfully!');
-  //     fetchMatches();
-  //   } catch (error) {
-  //     console.error('Error editing match:', error);
-  //     toast.error('Failed to edit match');
-  //   }
-  // };
+  // GOD MODE: Edit match details
+  // eslint-disable-next-line no-unused-vars
+  const editMatch = async (matchId, updates) => {
+    try {
+      await api.put(`/admin/matches/edit?matchId=${matchId}`, updates, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
+        }
+      });
+      toast.success('Match updated successfully!');
+      fetchMatches();
+    } catch (error) {
+      console.error('Error editing match:', error);
+      toast.error('Failed to edit match');
+    }
+  };
+
+  // GOD MODE: View match players
+  // eslint-disable-next-line no-unused-vars
+  const viewMatchPlayers = async (matchId) => {
+    try {
+      const response = await api.get(`/admin/matches/${matchId}/players`, {
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
+        }
+      });
+      if (response.data.success) {
+        // You can implement a modal here to show players
+        const players = response.data.data.players;
+        toast.success(`Match has ${players.length} players`);
+      }
+    } catch (error) {
+      console.error('Error fetching match players:', error);
+      toast.error('Failed to load match players');
+    }
+  };
 
   const updateMatchStatus = async (matchId, newStatus) => {
     try {
@@ -704,6 +744,8 @@ const ViewPayments = () => {
     } catch (error) {
       console.error('Error fetching payments:', error);
       toast.error('Failed to load payments');
+      // Set empty array to prevent errors if API fails
+      setPayments([]);
     } finally {
       setLoading(false);
     }
@@ -743,7 +785,7 @@ const ViewPayments = () => {
             className="bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white"
           >
             <option value="all">All Payments</option>
-            <option value="completed">Completed</option>
+            <option value="paid">Paid</option>
             <option value="pending">Pending</option>
             <option value="failed">Failed</option>
             <option value="refunded">Refunded</option>

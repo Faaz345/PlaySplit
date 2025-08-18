@@ -5,7 +5,7 @@
   "main": "api/index.js",
   "scripts": {
     "dev": "vercel dev",
-    "build": "cd frontend && npm run build",
+    "build": "npm install --prefix frontend && npm run build --prefix frontend",
     "start": "vercel --prod"
   },
   "dependencies": {

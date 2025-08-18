@@ -30,8 +30,32 @@ module.exports = async function handler(req, res) {
       });
     } 
     else if (req.method === 'POST') {
+      // Check authentication for creating matches
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({
+          success: false,
+          message: 'No authorization header provided'
+        });
+      }
+
+      const token = authHeader.split(' ')[1];
+      
+      // Verify Firebase token
+      const decodedToken = await admin.auth().verifyIdToken(token);
+      const { uid } = decodedToken;
+      
+      // Find user in database
+      const user = await User.findOne({ firebaseUid: uid });
+      if (!user) {
+        return res.status(404).json({
+          success: false,
+          message: 'User not found'
+        });
+      }
+      
       // Create new match
-      const matchData = req.body;
+      const matchData = { ...req.body, organizer: user._id };
       
       // Generate unique match ID
       matchData.matchId = Math.random().toString(36).substr(2, 8).toUpperCase();

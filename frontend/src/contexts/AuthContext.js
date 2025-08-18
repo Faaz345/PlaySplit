@@ -11,6 +11,7 @@ import {
 import { auth, googleProvider } from '../config/firebase';
 import { apiHelpers, endpoints } from '../config/api';
 import toast from 'react-hot-toast';
+import { clearAllAuthData, shouldClearAuthOnStartup } from '../utils/devUtils';
 
 const AuthContext = createContext();
 
@@ -271,6 +272,17 @@ export const AuthProvider = ({ children }) => {
       await logout();
     }
   };
+
+  // Development mode: Clear auth data on startup if needed
+  useEffect(() => {
+    const initializeApp = async () => {
+      if (shouldClearAuthOnStartup()) {
+        await clearAllAuthData();
+      }
+    };
+    
+    initializeApp();
+  }, []);
 
   // Auth state listener
   useEffect(() => {

@@ -155,6 +155,37 @@
     @apply z-50;
   }
 
+  /* Dropdown and Select styles */
+  .dropdown {
+    @apply relative z-50;
+  }
+
+  .dropdown-content {
+    @apply absolute top-full left-0 mt-1 bg-white/10 backdrop-blur-md;
+    @apply border border-white/20 rounded-lg shadow-xl;
+    @apply z-50 min-w-full;
+  }
+
+  select {
+    @apply appearance-none bg-white/10 border border-white/20 rounded-lg;
+    @apply text-white focus:border-grass-400 focus:ring-2 focus:ring-grass-400/30;
+    @apply transition-all duration-300 cursor-pointer;
+    @apply relative z-10;
+    background-image: url("data:image/svg+xml;charset=US-ASCII,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 5'><path fill='%23ffffff' d='M2 0L0 2h4zm0 5L0 3h4z'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 0.7em center;
+    background-size: 0.65em auto;
+    padding-right: 2em;
+  }
+
+  select:focus {
+    @apply outline-none;
+  }
+
+  select option {
+    @apply bg-gray-800 text-white;
+  }
+
   /* Badge styles */
   .badge {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
