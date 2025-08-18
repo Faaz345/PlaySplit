@@ -1,7 +1,7 @@
-// Vercel serverless function for auth login
-const { initializeFirebase } = require('../../backend/src/config/firebase.js');
-const { connectToDatabase } = require('../../backend/src/config/database.js');
-const User = require('../../backend/src/models/User.js');
+// Consolidated Vercel serverless function for all auth operations
+const { initializeFirebase } = require('../backend/src/config/firebase.js');
+const { connectToDatabase } = require('../backend/src/config/database.js');
+const User = require('../backend/src/models/User.js');
 
 const admin = initializeFirebase();
 
@@ -16,6 +16,34 @@ module.exports = async function handler(req, res) {
     return;
   }
 
+  try {
+    await connectToDatabase();
+    
+    // Parse URL to determine endpoint
+    const { url } = req;
+    const path = url.split('?')[0].replace('/api/auth', '');
+    
+    // Route to appropriate handler based on path
+    if (path === '/login' || path === '') {
+      return await handleLogin(req, res);
+    } else if (path === '/profile') {
+      return await handleProfile(req, res);
+    } else {
+      return res.status(404).json({ success: false, message: 'Auth endpoint not found' });
+    }
+    
+  } catch (error) {
+    console.error('Auth API error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error',
+      error: error.message
+    });
+  }
+};
+
+// Login handler
+async function handleLogin(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ 
       success: false, 
@@ -53,9 +81,6 @@ module.exports = async function handler(req, res) {
         authProvider = 'email';
       }
     }
-    
-    // Connect to database
-    await connectToDatabase();
     
     // Find or create user in database
     let user = await User.findOne({ firebaseUid: uid });
@@ -123,6 +148,89 @@ module.exports = async function handler(req, res) {
     });
   } catch (error) {
     console.error('Login error:', error);
+    
+    if (error.code === 'auth/id-token-expired') {
+      return res.status(401).json({
+        success: false,
+        message: 'Token expired. Please login again.'
+      });
+    }
+    
+    if (error.code === 'auth/argument-error') {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid token format.'
+      });
+    }
+    
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error: ' + error.message
+    });
+  }
+}
+
+// Profile handler
+async function handleProfile(req, res) {
+  if (req.method !== 'GET') {
+    return res.status(405).json({ 
+      success: false, 
+      message: 'Method not allowed' 
+    });
+  }
+
+  try {
+    // Get token from Authorization header
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return res.status(401).json({
+        success: false,
+        message: 'No authorization header provided'
+      });
+    }
+
+    const token = authHeader.split(' ')[1];
+    
+    if (!admin) {
+      return res.status(503).json({ 
+        success: false, 
+        message: 'Firebase not initialized' 
+      });
+    }
+
+    // Verify Firebase token
+    const decodedToken = await admin.auth().verifyIdToken(token);
+    const { uid } = decodedToken;
+    
+    // Find user in database
+    const user = await User.findOne({ firebaseUid: uid });
+    
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+    
+    res.status(200).json({
+      success: true,
+      data: {
+        user: {
+          id: user._id,
+          uid: user.firebaseUid,
+          email: user.email,
+          name: user.name,
+          phone: user.phone,
+          profilePicture: user.profilePicture,
+          role: user.role,
+          isActive: user.isActive,
+          preferences: user.preferences,
+          stats: user.stats
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Profile fetch error:', error);
     
     if (error.code === 'auth/id-token-expired') {
       return res.status(401).json({
