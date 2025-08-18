@@ -109,8 +109,9 @@ async function createMatch(req, res) {
   const user = await authenticate(req);
   const matchData = { ...req.body, organizer: user._id };
   
-  // Generate unique match ID
-  matchData.matchId = Math.random().toString(36).substr(2, 8).toUpperCase();
+  // Generate unique match ID using UUID
+  const { v4: uuidv4 } = require('uuid');
+  matchData.matchId = uuidv4().substr(0, 8).toUpperCase();
   
   // Set defaults for quick matches
   if (matchData.isQuickMatch) {
@@ -120,6 +121,15 @@ async function createMatch(req, res) {
     matchData.duration = matchData.duration || 90;
     matchData.maxPlayers = matchData.maxPlayers || 100;
     matchData.costPerPlayer = matchData.costPerPlayer || 0;
+    matchData.totalCost = matchData.costPerPlayer * matchData.maxPlayers;
+  } else {
+    // Ensure required fields are present for regular matches
+    if (!matchData.title || !matchData.venue?.name || !matchData.dateTime) {
+      return res.status(400).json({
+        success: false,
+        message: 'Missing required fields for regular match'
+      });
+    }
   }
 
   const newMatch = new Match(matchData);
