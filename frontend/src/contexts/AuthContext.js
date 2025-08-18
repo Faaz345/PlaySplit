@@ -245,6 +245,12 @@ export const AuthProvider = ({ children }) => {
   // Get user profile from backend
   const fetchUserProfile = async () => {
     try {
+      // Check if user is authenticated in Firebase first
+      if (!auth.currentUser) {
+        console.log('No current user in Firebase, skipping profile fetch');
+        return null;
+      }
+
       const response = await apiHelpers.get(endpoints.auth.profile);
       
       if (response.data.success) {
@@ -253,7 +259,15 @@ export const AuthProvider = ({ children }) => {
       }
     } catch (error) {
       console.error('Error fetching profile:', error);
+      
+      // If it's a 404 or 401, it means user doesn't exist or token is invalid
+      if (error.response?.status === 404 || error.response?.status === 401) {
+        console.log('User profile not found or unauthorized, clearing profile');
+        setUserProfile(null);
+      }
+      
       // Don't show error toast for profile fetch as it might be called frequently
+      return null;
     }
   };
 

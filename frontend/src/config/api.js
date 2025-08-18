@@ -62,8 +62,10 @@ api.interceptors.response.use(
         break;
       
       case 404:
-        // Not found
-        toast.error(data.message || 'Resource not found');
+        // Not found - only show toast if it's not a profile fetch
+        if (!error.config.url.includes('/auth/profile')) {
+          toast.error(data.message || 'Resource not found');
+        }
         break;
       
       case 409:
