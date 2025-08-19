@@ -38,48 +38,20 @@ module.exports = async function handler(req, res) {
   try {
     await connectToDatabase();
     
-    // Parse URL to determine endpoint
-    const { url } = req;
-    console.log('Full URL:', url);
-    const pathParts = url.split('?')[0].replace('/api/matches', '').split('/').filter(Boolean);
-    console.log('Path parts:', pathParts);
+    console.log('Main matches.js - URL:', req.url);
+    console.log('Main matches.js - Method:', req.method);
     
-    // Route based on URL pattern
-    if (pathParts.length === 0) {
-      // /api/matches - list or create matches
-      if (req.method === 'GET') {
-        return await listMatches(req, res);
-      } else if (req.method === 'POST') {
-        return await createMatch(req, res);
-      }
-    } else if (pathParts.length === 1) {
-      // /api/matches/:id - get, update, delete specific match
-      const matchId = pathParts[0];
-      console.log('Extracted matchId from URL:', matchId);
-      if (req.method === 'GET') {
-        return await getMatch(req, res, matchId);
-      } else if (req.method === 'PUT') {
-        return await updateMatch(req, res, matchId);
-      } else if (req.method === 'DELETE') {
-        return await deleteMatch(req, res, matchId);
-      }
-    } else if (pathParts.length === 2) {
-      // /api/matches/:id/action - join, leave, etc.
-      const matchId = pathParts[0];
-      const action = pathParts[1];
-      console.log('Extracted matchId for action:', matchId, 'Action:', action);
-      
-      if (action === 'join' && req.method === 'POST') {
-        return await joinMatch(req, res, matchId);
-      } else if (action === 'leave' && req.method === 'POST') {
-        return await leaveMatch(req, res, matchId);
-      }
+    // This file only handles /api/matches (list and create)
+    if (req.method === 'GET') {
+      return await listMatches(req, res);
+    } else if (req.method === 'POST') {
+      return await createMatch(req, res);
     }
     
-    return res.status(404).json({ success: false, message: 'Match endpoint not found' });
+    return res.status(405).json({ success: false, message: 'Method not allowed' });
     
   } catch (error) {
-    console.error('Match API error:', error);
+    console.error('Main matches.js error:', error);
     
     if (error.message === 'No authorization header provided' || error.message === 'User not found') {
       return res.status(401).json({ success: false, message: error.message });
@@ -247,192 +219,6 @@ async function createMatch(req, res) {
     res.status(500).json({
       success: false,
       message: 'Failed to create match: ' + error.message
-    });
-  }
-}
-
-// Get specific match
-async function getMatch(req, res, matchId) {
-  try {
-    console.log('Looking for match with ID:', matchId);
-    
-    // First try to find by matchId
-    let match = await Match.findOne({ matchId })
-      .populate('organizer', 'name email profilePicture')
-      .populate('players.user', 'name email profilePicture');
-    
-    console.log('Match found by matchId:', match ? 'Yes' : 'No');
-    
-    // If not found by matchId, try by _id (in case frontend is passing MongoDB _id)
-    if (!match && matchId.length === 24) {
-      console.log('Trying to find by _id:', matchId);
-      match = await Match.findById(matchId)
-        .populate('organizer', 'name email profilePicture')
-        .populate('players.user', 'name email profilePicture');
-      console.log('Match found by _id:', match ? 'Yes' : 'No');
-    }
-    
-    // If still not found, let's check what matches exist
-    if (!match) {
-      console.log('No match found, checking recent matches...');
-      const recentMatches = await Match.find({}).limit(5).select('matchId _id title');
-      console.log('Recent matches:', recentMatches);
-      
-      return res.status(404).json({
-        success: false,
-        message: 'Match not found',
-        debug: {
-          searchedId: matchId,
-          recentMatches: recentMatches.map(m => ({ id: m._id, matchId: m.matchId, title: m.title }))
-        }
-      });
-    }
-    
-    console.log('Match found successfully:', match.matchId);
-
-    res.status(200).json({
-      success: true,
-      data: { match }
-    });
-  } catch (error) {
-    console.error('Get match error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Server error: ' + error.message
-    });
-  }
-}
-
-// Update match
-async function updateMatch(req, res, matchId) {
-  const user = await authenticate(req);
-  const match = await Match.findOne({ matchId });
-  
-  if (!match) {
-    return res.status(404).json({
-      success: false,
-      message: 'Match not found'
-    });
-  }
-  
-  // Check if user is organizer or admin
-  if (match.organizer.toString() !== user._id.toString() && user.role !== 'admin') {
-    return res.status(403).json({
-      success: false,
-      message: 'Only organizers can update matches'
-    });
-  }
-  
-  const updatedMatch = await Match.findOneAndUpdate(
-    { matchId },
-    req.body,
-    { new: true, runValidators: true }
-  );
-
-  res.status(200).json({
-    success: true,
-    message: 'Match updated successfully',
-    data: { match: updatedMatch }
-  });
-}
-
-// Delete match
-async function deleteMatch(req, res, matchId) {
-  const user = await authenticate(req);
-  const match = await Match.findOne({ matchId });
-  
-  if (!match) {
-    return res.status(404).json({
-      success: false,
-      message: 'Match not found'
-    });
-  }
-  
-  // Check if user is organizer or admin
-  if (match.organizer.toString() !== user._id.toString() && user.role !== 'admin') {
-    return res.status(403).json({
-      success: false,
-      message: 'Only organizers can cancel matches'
-    });
-  }
-  
-  match.status = 'cancelled';
-  await match.save();
-
-  res.status(200).json({
-    success: true,
-    message: 'Match cancelled successfully'
-  });
-}
-
-// Join match
-async function joinMatch(req, res, matchId) {
-  const user = await authenticate(req);
-  const match = await Match.findOne({ matchId });
-
-  if (!match) {
-    return res.status(404).json({
-      success: false,
-      message: 'Match not found'
-    });
-  }
-
-  if (match.status !== 'open') {
-    return res.status(400).json({
-      success: false,
-      message: 'This match is not open for joining'
-    });
-  }
-
-  try {
-    match.addPlayer(user._id);
-    await match.save();
-
-    res.status(200).json({
-      success: true,
-      message: 'Successfully joined the match',
-      data: { match }
-    });
-  } catch (error) {
-    res.status(400).json({
-      success: false,
-      message: error.message
-    });
-  }
-}
-
-// Leave match
-async function leaveMatch(req, res, matchId) {
-  const user = await authenticate(req);
-  const match = await Match.findOne({ matchId });
-
-  if (!match) {
-    return res.status(404).json({
-      success: false,
-      message: 'Match not found'
-    });
-  }
-
-  if (match.status === 'completed' || match.status === 'cancelled') {
-    return res.status(400).json({
-      success: false,
-      message: 'Cannot leave a completed or cancelled match'
-    });
-  }
-
-  try {
-    match.removePlayer(user._id);
-    await match.save();
-
-    res.status(200).json({
-      success: true,
-      message: 'Successfully left the match',
-      data: { match }
-    });
-  } catch (error) {
-    res.status(400).json({
-      success: false,
-      message: error.message
     });
   }
 }
