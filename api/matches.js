@@ -40,7 +40,9 @@ module.exports = async function handler(req, res) {
     
     // Parse URL to determine endpoint
     const { url } = req;
+    console.log('Full URL:', url);
     const pathParts = url.split('?')[0].replace('/api/matches', '').split('/').filter(Boolean);
+    console.log('Path parts:', pathParts);
     
     // Route based on URL pattern
     if (pathParts.length === 0) {
@@ -53,6 +55,7 @@ module.exports = async function handler(req, res) {
     } else if (pathParts.length === 1) {
       // /api/matches/:id - get, update, delete specific match
       const matchId = pathParts[0];
+      console.log('Extracted matchId from URL:', matchId);
       if (req.method === 'GET') {
         return await getMatch(req, res, matchId);
       } else if (req.method === 'PUT') {
@@ -64,6 +67,7 @@ module.exports = async function handler(req, res) {
       // /api/matches/:id/action - join, leave, etc.
       const matchId = pathParts[0];
       const action = pathParts[1];
+      console.log('Extracted matchId for action:', matchId, 'Action:', action);
       
       if (action === 'join' && req.method === 'POST') {
         return await joinMatch(req, res, matchId);
@@ -129,6 +133,7 @@ async function createMatch(req, res) {
     
     // Generate unique match ID - use simple method to avoid UUID issues
     matchData.matchId = Math.random().toString(36).substring(2, 10).toUpperCase();
+    console.log('Generated matchId:', matchData.matchId);
     
     // Set defaults and ensure all required fields
     if (matchData.isQuickMatch) {
@@ -233,21 +238,54 @@ async function createMatch(req, res) {
 
 // Get specific match
 async function getMatch(req, res, matchId) {
-  const match = await Match.findOne({ matchId })
-    .populate('organizer', 'name email profilePicture')
-    .populate('players.user', 'name email profilePicture');
+  try {
+    console.log('Looking for match with ID:', matchId);
+    
+    // First try to find by matchId
+    let match = await Match.findOne({ matchId })
+      .populate('organizer', 'name email profilePicture')
+      .populate('players.user', 'name email profilePicture');
+    
+    console.log('Match found by matchId:', match ? 'Yes' : 'No');
+    
+    // If not found by matchId, try by _id (in case frontend is passing MongoDB _id)
+    if (!match && matchId.length === 24) {
+      console.log('Trying to find by _id:', matchId);
+      match = await Match.findById(matchId)
+        .populate('organizer', 'name email profilePicture')
+        .populate('players.user', 'name email profilePicture');
+      console.log('Match found by _id:', match ? 'Yes' : 'No');
+    }
+    
+    // If still not found, let's check what matches exist
+    if (!match) {
+      console.log('No match found, checking recent matches...');
+      const recentMatches = await Match.find({}).limit(5).select('matchId _id title');
+      console.log('Recent matches:', recentMatches);
+      
+      return res.status(404).json({
+        success: false,
+        message: 'Match not found',
+        debug: {
+          searchedId: matchId,
+          recentMatches: recentMatches.map(m => ({ id: m._id, matchId: m.matchId, title: m.title }))
+        }
+      });
+    }
+    
+    console.log('Match found successfully:', match.matchId);
 
-  if (!match) {
-    return res.status(404).json({
+    res.status(200).json({
+      success: true,
+      data: { match }
+    });
+  } catch (error) {
+    console.error('Get match error:', error);
+    res.status(500).json({
       success: false,
-      message: 'Match not found'
+      message: 'Server error: ' + error.message
     });
   }
-
-  res.status(200).json({
-    success: true,
-    data: { match }
-  });
 }
 
 // Update match
