@@ -210,7 +210,22 @@ async function createMatch(req, res) {
     const newMatch = new Match(matchData);
     await newMatch.save();
     
-    console.log('Match saved successfully:', newMatch._id);
+    console.log('Match saved successfully with:', {
+      _id: newMatch._id,
+      matchId: newMatch.matchId,
+      title: newMatch.title
+    });
+    
+    // Verify the match was saved correctly by trying to find it immediately
+    const verifyMatch = await Match.findOne({ matchId: newMatch.matchId });
+    console.log('Verification - Match found after save:', verifyMatch ? 'Yes' : 'No');
+    if (verifyMatch) {
+      console.log('Verification - Found match details:', {
+        _id: verifyMatch._id,
+        matchId: verifyMatch.matchId,
+        title: verifyMatch.title
+      });
+    }
 
     res.status(201).json({
       success: true,
