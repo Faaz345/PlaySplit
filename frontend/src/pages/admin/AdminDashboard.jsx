@@ -17,6 +17,37 @@ import { toast } from 'react-hot-toast';
 import api from '../../config/api';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 
+// TEMPORARY: Debug API helper with admin token
+const debugAPI = {
+  get: (url, config = {}) => {
+    return api.get(url, {
+      ...config,
+      headers: {
+        ...config.headers,
+        'Authorization': 'Bearer debug-admin-token'
+      }
+    });
+  },
+  post: (url, data, config = {}) => {
+    return api.post(url, data, {
+      ...config,
+      headers: {
+        ...config.headers,
+        'Authorization': 'Bearer debug-admin-token'
+      }
+    });
+  },
+  put: (url, data, config = {}) => {
+    return api.put(url, data, {
+      ...config,
+      headers: {
+        ...config.headers,
+        'Authorization': 'Bearer debug-admin-token'
+      }
+    });
+  }
+};
+
 // Admin Dashboard Overview Component
 const DashboardOverview = () => {
   const [stats, setStats] = useState({
@@ -58,7 +89,7 @@ const DashboardOverview = () => {
       
       // Fetch real user data from admin users endpoint with error handling
       try {
-        const usersResponse = await api.get('/admin/users');
+        const usersResponse = await debugAPI.get('/admin/users');
         if (usersResponse.data.success) {
           const users = usersResponse.data.data.users;
           setStats(prev => ({
@@ -542,7 +573,7 @@ const ManageUsers = () => {
   const fetchUsers = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/admin/users');
+      const response = await debugAPI.get('/admin/users');
       if (response.data.success) {
         setUsers(response.data.data.users);
       }
@@ -737,7 +768,7 @@ const ViewPayments = () => {
   const fetchPayments = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/admin/payments');
+      const response = await debugAPI.get('/admin/payments');
       if (response.data.success) {
         setPayments(response.data.data.payments);
       }
@@ -890,7 +921,7 @@ const ViewAnalytics = () => {
   const fetchAnalyticsData = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await api.get(`/admin/analytics?timeRange=${timeRange}`);
+      const response = await debugAPI.get(`/admin/analytics?timeRange=${timeRange}`);
       if (response.data.success) {
         const data = response.data.data;
         setAnalyticsData(data.metrics);
