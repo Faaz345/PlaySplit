@@ -30,7 +30,7 @@ services:
       - key: RAZORPAY_WEBHOOK_SECRET
         sync: false
       - key: CLIENT_URL
-        value: https://playsplit.vercel.app
+        value: https://your-frontend-domain.vercel.app
     
     # Health check configuration
     healthCheck:

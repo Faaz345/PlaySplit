@@ -3,14 +3,10 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "frontend/build",
-  "installCommand": "npm install && cd frontend && npm install",
+  "installCommand": "cd frontend && npm install",
   "rewrites": [
     {
-      "source": "/api/(.*)",
-      "destination": "/api/$1"
-    },
-    {
-      "source": "/((?!api|static|_next|favicon.ico|manifest.json|robots.txt).*)",
+      "source": "/((?!static|_next|favicon.ico|manifest.json|robots.txt).*)",
       "destination": "/index.html"
     }
   ],
@@ -29,23 +25,6 @@
         {
           "key": "X-XSS-Protection",
           "value": "1; mode=block"
-        }
-      ]
-    },
-    {
-      "source": "/api/(.*)",
-      "headers": [
-        {
-          "key": "Access-Control-Allow-Origin",
-          "value": "*"
-        },
-        {
-          "key": "Access-Control-Allow-Methods",
-          "value": "GET,OPTIONS,PATCH,DELETE,POST,PUT"
-        },
-        {
-          "key": "Access-Control-Allow-Headers",
-          "value": "X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, Authorization"
         }
       ]
     },
