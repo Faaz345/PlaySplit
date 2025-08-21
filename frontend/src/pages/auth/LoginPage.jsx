@@ -38,14 +38,14 @@ const LoginPage = () => {
     setIsLoading(true);
     try {
       await loginWithGoogle();
-      toast.success('Welcome to PlaySplit!');
-      navigate(from, { replace: true });
+      // Don't navigate here - redirect flow handles navigation in AuthContext
+      toast.success('Redirecting to Google...');
     } catch (error) {
       console.error('Google login error:', error);
       toast.error(error.message || 'Failed to login with Google. Please try again.');
-    } finally {
       setIsLoading(false);
     }
+    // Don't set loading false here - let the redirect happen
   };
 
   return (

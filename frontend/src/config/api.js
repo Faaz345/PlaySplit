@@ -2,14 +2,22 @@ import axios from 'axios';
 import { auth } from './firebase';
 import toast from 'react-hot-toast';
 
+// Debug API configuration
+console.log('🔧 API Configuration:');
+console.log('REACT_APP_API_URL:', process.env.REACT_APP_API_URL);
+console.log('NODE_ENV:', process.env.NODE_ENV);
+console.log('All env vars starting with REACT_APP:', Object.keys(process.env).filter(key => key.startsWith('REACT_APP')));
+
 // Create axios instance
 const api = axios.create({
-  baseURL: process.env.REACT_APP_API_URL || (process.env.NODE_ENV === 'production' ? '/api' : 'http://localhost:5000/api'),
+  baseURL: process.env.REACT_APP_API_URL,
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
+
+console.log('📡 Axios base URL configured as:', api.defaults.baseURL);
 
 // Request interceptor to add auth token
 api.interceptors.request.use(
@@ -62,9 +70,16 @@ api.interceptors.response.use(
         break;
       
       case 404:
-        // Not found - only show toast if it's not a profile fetch
-        if (!error.config.url.includes('/auth/profile')) {
+        // Not found - only show toast if it's not a profile fetch or logout
+        if (!error.config.url.includes('/auth/profile') && !error.config.url.includes('/auth/logout')) {
           toast.error(data.message || 'Resource not found');
+        }
+        break;
+      
+      case 405:
+        // Method not allowed - only show toast if it's not logout
+        if (!error.config.url.includes('/auth/logout')) {
+          toast.error(data.message || 'Method not allowed');
         }
         break;
       

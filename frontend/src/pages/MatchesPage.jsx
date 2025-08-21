@@ -42,7 +42,7 @@ const MatchesPage = () => {
   const fetchMatches = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/matches');
+      const response = await api.get('/matches', { params: { status: 'all', includePast: 'true' } });
       
       if (response.data.success) {
         const matchesData = response.data.data?.matches || [];
@@ -355,8 +355,8 @@ const MatchesPage = () => {
                   <div className="flex items-center text-white/70">
                     <FaMapMarkerAlt className="text-grass-400 mr-3 flex-shrink-0" />
                     <div>
-                      <p className="font-medium text-white">{match.location}</p>
-                      <p className="text-sm">{match.address}</p>
+                      <p className="font-medium text-white">{match.venue?.name || 'TBD'}</p>
+                      <p className="text-sm">{match.venue?.address || ''}</p>
                     </div>
                   </div>
 
@@ -372,7 +372,7 @@ const MatchesPage = () => {
 
                   <div className="flex items-center text-white/70">
                     <FaUsers className="text-grass-400 mr-3 flex-shrink-0" />
-                    <span>{match.currentPlayers || 0}/{match.maxPlayers} players</span>
+                    <span>{(match.players?.length || match.currentPlayers || 0)}/{match.maxPlayers} players</span>
                   </div>
 
                   {match.costPerPlayer > 0 && (
@@ -389,7 +389,7 @@ const MatchesPage = () => {
                     <div className="w-full bg-white/20 rounded-full h-2 mb-2">
                       <div 
                         className="bg-grass-400 h-2 rounded-full transition-all duration-300"
-                        style={{ width: `${((match.currentPlayers || 0) / match.maxPlayers) * 100}%` }}
+                        style={{ width: `${(((match.players?.length || match.currentPlayers || 0) / match.maxPlayers) * 100) || 0}%` }}
                       />
                     </div>
                     <p className="text-xs text-white/60">
@@ -398,7 +398,7 @@ const MatchesPage = () => {
                   </div>
                   
                   <Link
-                    to={`/match/${match._id}`}
+                    to={`/match/${match.matchId || match._id}`}
                     className="ml-4 btn-primary text-sm px-4 py-2 flex items-center space-x-2 hover:scale-105 transition-transform"
                   >
                     <FaEye />

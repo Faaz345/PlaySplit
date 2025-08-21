@@ -17,36 +17,8 @@ import { toast } from 'react-hot-toast';
 import api from '../../config/api';
 import LoadingSpinner from '../../components/ui/LoadingSpinner';
 
-// TEMPORARY: Debug API helper with admin token
-const debugAPI = {
-  get: (url, config = {}) => {
-    return api.get(url, {
-      ...config,
-      headers: {
-        ...config.headers,
-        'Authorization': 'Bearer debug-admin-token'
-      }
-    });
-  },
-  post: (url, data, config = {}) => {
-    return api.post(url, data, {
-      ...config,
-      headers: {
-        ...config.headers,
-        'Authorization': 'Bearer debug-admin-token'
-      }
-    });
-  },
-  put: (url, data, config = {}) => {
-    return api.put(url, data, {
-      ...config,
-      headers: {
-        ...config.headers,
-        'Authorization': 'Bearer debug-admin-token'
-      }
-    });
-  }
-};
+// Use the standard API client which attaches the Firebase ID token via interceptor
+const adminAPI = api;
 
 // Admin Dashboard Overview Component
 const DashboardOverview = () => {
@@ -70,7 +42,7 @@ const DashboardOverview = () => {
       
       // Fetch matches data with error handling
       try {
-        const matchesResponse = await api.get('/matches');
+        const matchesResponse = await api.get('/matches', { params: { status: 'all', includePast: 'true', limit: 100 } });
         if (matchesResponse.data.success) {
           const matches = matchesResponse.data.data.matches;
           setRecentMatches(matches.slice(0, 5));
@@ -89,7 +61,7 @@ const DashboardOverview = () => {
       
       // Fetch real user data from admin users endpoint with error handling
       try {
-        const usersResponse = await debugAPI.get('/admin/users');
+        const usersResponse = await adminAPI.get('/admin/users');
         if (usersResponse.data.success) {
           const users = usersResponse.data.data.users;
           setStats(prev => ({
@@ -269,7 +241,7 @@ const ManageMatches = () => {
   const fetchMatches = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/matches');
+      const response = await adminAPI.get('/admin/matches');
       if (response.data.success) {
         setMatches(response.data.data.matches);
       }
@@ -281,28 +253,8 @@ const ManageMatches = () => {
     }
   };
 
-  // GOD MODE: Force complete match with payment collection
-  const forceCompleteMatch = async (matchId, collectPayments = true) => {
-    try {
-      await api.post('/admin/matches', {
-        action: 'force-complete',
-        matchId,
-        collectPayments,
-        sendNotifications: true
-      }, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
-        }
-      });
-      toast.success('Match force completed successfully!');
-      fetchMatches();
-    } catch (error) {
-      console.error('Error force completing match:', error);
-      toast.error('Failed to force complete match');
-    }
-  };
 
-  // GOD MODE: Remove player from match with payment enforcement
+  /* Removed advanced admin-only actions not supported by backend */
   // eslint-disable-next-line no-unused-vars
   const removePlayer = async (matchId, userId, reason = 'Removed by admin', forcePayment = false) => {
     if (window.confirm('Are you sure you want to remove this player from the match?')) {
@@ -324,7 +276,7 @@ const ManageMatches = () => {
 
   // GOD MODE: Edit match details
   // eslint-disable-next-line no-unused-vars
-  const editMatch = async (matchId, updates) => {
+  /*
     try {
       await api.put(`/admin/matches/edit?matchId=${matchId}`, updates, {
         headers: {
@@ -338,10 +290,11 @@ const ManageMatches = () => {
       toast.error('Failed to edit match');
     }
   };
+  */
 
   // GOD MODE: View match players
   // eslint-disable-next-line no-unused-vars
-  const viewMatchPlayers = async (matchId) => {
+  /* const viewMatchPlayers = async (matchId) => {
     try {
       const response = await api.get(`/admin/matches/${matchId}/players`, {
         headers: {
@@ -358,35 +311,18 @@ const ManageMatches = () => {
       toast.error('Failed to load match players');
     }
   };
+  */
 
-  const updateMatchStatus = async (matchId, newStatus) => {
-    try {
-      await api.put(`/admin/matches?matchId=${matchId}`, { status: newStatus }, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
-        }
-      });
-      toast.success(`Match ${newStatus} successfully`);
-      fetchMatches();
-    } catch (error) {
-      console.error('Error updating match:', error);
-      toast.error('Failed to update match');
-    }
-  };
 
   const deleteMatch = async (matchId) => {
-    if (window.confirm('Are you sure you want to delete this match? This action cannot be undone.')) {
+    if (window.confirm('Are you sure you want to cancel this match?')) {
       try {
-        await api.delete(`/admin/matches?matchId=${matchId}`, {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
-          }
-        });
-        toast.success('Match deleted successfully');
+        await adminAPI.delete(`/admin/matches/${matchId}`, { data: { action: 'cancel' } });
+        toast.success('Match cancelled successfully');
         fetchMatches();
       } catch (error) {
-        console.error('Error deleting match:', error);
-        toast.error('Failed to delete match');
+        console.error('Error cancelling match:', error);
+        toast.error('Failed to cancel match');
       }
     }
   };
@@ -498,24 +434,9 @@ const ManageMatches = () => {
                       {/* GOD MODE: Enhanced Actions */}
                       {match.status === 'open' && (
                         <>
+                          {/* Advanced actions removed until backend support is added */}
                           <button 
-                            onClick={() => forceCompleteMatch(match.matchId, true)}
-                            className="text-xs bg-purple-600 hover:bg-purple-700 text-white px-2 py-1 rounded flex items-center gap-1"
-                            title="Force complete with payment collection"
-                          >
-                            <FaCrown className="text-xs" />
-                            Force Complete
-                          </button>
-                          <button 
-                            onClick={() => toast.info('Edit match feature coming soon!')}
-                            className="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded flex items-center gap-1"
-                            title="Edit match details"
-                          >
-                            <FaEdit className="text-xs" />
-                            Edit
-                          </button>
-                          <button 
-                            onClick={() => updateMatchStatus(match.matchId, 'cancelled')}
+                            onClick={() => deleteMatch(match.matchId)}
                             className="text-xs bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded flex items-center gap-1"
                           >
                             <FaTimes className="text-xs" />
@@ -573,9 +494,11 @@ const ManageUsers = () => {
   const fetchUsers = async () => {
     try {
       setLoading(true);
-      const response = await debugAPI.get('/admin/users');
+      const response = await adminAPI.get('/admin/users');
       if (response.data.success) {
-        setUsers(response.data.data.users);
+        const rawUsers = response.data.data.users;
+        const mapped = rawUsers.map(u => ({ ...u, status: u.isActive ? 'active' : 'inactive' }));
+        setUsers(mapped);
       }
     } catch (error) {
       console.error('Error fetching users:', error);
@@ -585,17 +508,13 @@ const ManageUsers = () => {
     }
   };
 
-  const toggleUserStatus = async (userId) => {
+  const toggleUserStatus = async (user) => {
     try {
-      await api.put('/admin/manage-users', {
-        userId,
-        action: 'toggle-status'
-      }, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
-        }
+      const isActive = user.status === 'active';
+      await adminAPI.put(`/admin/users/${user._id || user.id}`, {
+        isActive: !isActive
       });
-      toast.success('User status updated!');
+      toast.success(`User ${!isActive ? 'activated' : 'suspended'}!`);
       fetchUsers(); // Refresh data
     } catch (error) {
       console.error('Error updating user status:', error);
@@ -605,14 +524,8 @@ const ManageUsers = () => {
 
   const changeUserRole = async (userId, newRole) => {
     try {
-      await api.put('/admin/manage-users', {
-        userId,
-        action: 'change-role',
-        newRole
-      }, {
-        headers: {
-          'Authorization': `Bearer ${localStorage.getItem('authToken') || 'admin-token'}`
-        }
+      await adminAPI.put(`/admin/users/${userId}`, {
+        role: newRole
       });
       toast.success(`User role changed to ${newRole}!`);
       fetchUsers(); // Refresh data
@@ -731,7 +644,7 @@ const ManageUsers = () => {
                   <td className="py-4">
                     <div className="flex items-center space-x-2">
                       <button 
-                        onClick={() => toggleUserStatus(user._id || user.email)}
+                        onClick={() => toggleUserStatus(user)}
                         className={`text-xs px-3 py-1 rounded ${
                           user.status === 'active' 
                             ? 'bg-red-600 hover:bg-red-700 text-white' 
@@ -768,7 +681,7 @@ const ViewPayments = () => {
   const fetchPayments = async () => {
     try {
       setLoading(true);
-      const response = await debugAPI.get('/admin/payments');
+      const response = await adminAPI.get('/admin/payments');
       if (response.data.success) {
         setPayments(response.data.data.payments);
       }
@@ -921,14 +834,37 @@ const ViewAnalytics = () => {
   const fetchAnalyticsData = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await debugAPI.get(`/admin/analytics?timeRange=${timeRange}`);
-      if (response.data.success) {
-        const data = response.data.data;
-        setAnalyticsData(data.metrics);
+      const response = await adminAPI.get(`/admin/analytics?timeRange=${timeRange}`);
+      if (response.data?.success) {
+        const data = response.data?.data || {};
+        const metrics = data.metrics || {
+          userGrowth: { current: 0, previous: 0, change: 0 },
+          matchActivity: { current: 0, previous: 0, change: 0 },
+          revenue: { current: 0, previous: 0, change: 0 },
+          engagement: { current: 0, previous: 0, change: 0 }
+        };
+        setAnalyticsData(metrics);
         setPopularLocations(data.popularLocations || []);
+      } else {
+        // Fallback to zeros if API doesn't provide analytics yet
+        setAnalyticsData({
+          userGrowth: { current: 0, previous: 0, change: 0 },
+          matchActivity: { current: 0, previous: 0, change: 0 },
+          revenue: { current: 0, previous: 0, change: 0 },
+          engagement: { current: 0, previous: 0, change: 0 }
+        });
+        setPopularLocations([]);
       }
     } catch (error) {
       console.error('Error fetching analytics:', error);
+      // Keep safe defaults to avoid runtime crash
+      setAnalyticsData({
+        userGrowth: { current: 0, previous: 0, change: 0 },
+        matchActivity: { current: 0, previous: 0, change: 0 },
+        revenue: { current: 0, previous: 0, change: 0 },
+        engagement: { current: 0, previous: 0, change: 0 }
+      });
+      setPopularLocations([]);
       toast.error('Failed to load analytics data');
     } finally {
       setLoading(false);

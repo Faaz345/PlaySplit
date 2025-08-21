@@ -27,6 +27,15 @@ googleProvider.setCustomParameters({
 googleProvider.addScope('email');
 googleProvider.addScope('profile');
 
+// Configure for better popup handling in production
+if (typeof window !== 'undefined' && window.location.hostname !== 'localhost') {
+  // In production, configure for popup handling
+  googleProvider.setCustomParameters({
+    ...googleProvider.customParameters,
+    'hd': undefined // Allow all domains
+  });
+}
+
 // Initialize Analytics (only in production)
 export const analytics = process.env.NODE_ENV === 'production' ? getAnalytics(app) : null;
 

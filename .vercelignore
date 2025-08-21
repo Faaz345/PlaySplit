@@ -1,15 +1,13 @@
 # Dependencies
 node_modules/
-backend/node_modules/
 frontend/node_modules/
 
-# Development files (keep backend/src/ for API functions)
-backend/.env*
-backend/server.js
-backend/Dockerfile
-backend/render.yaml
-backend/railway.json
-backend/package*.json
+# Exclude entire backend directory (using Render instead)
+backend/
+
+# Exclude API directories (using Render backend instead)
+api/
+_old_api_do_not_deploy/
 
 # Build outputs
 frontend/build/

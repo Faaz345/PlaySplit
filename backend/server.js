@@ -8,6 +8,7 @@ const rateLimit = require('express-rate-limit');
 const { createServer } = require('http');
 const { Server } = require('socket.io');
 require('dotenv').config();
+const punycode = require('punycode/');
 
 // Import routes
 const authRoutes = require('./src/routes/auth');
@@ -26,9 +27,10 @@ const server = createServer(app);
 // Socket.IO setup
 const io = new Server(server, {
   cors: {
-    origin: process.env.CLIENT_URL || "http://localhost:3000",
+  origin: process.env.CLIENT_URL || "http://localhost:3000",
     methods: ["GET", "POST"],
-    credentials: true
+    credentials: true,
+    transports: ['websocket', 'polling']
   }
 });
 
@@ -61,7 +63,13 @@ app.use('/payments/webhook', express.raw({ type: 'application/json' }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Database connection
+// Apply the authentication middleware to all API routes that require it
+app.use('/api', authenticateToken);
+app.use('/admin', authenticateToken);
+app.use('/users', authenticateToken);
+app.use('/user', authenticateToken);
+
+// API Routes
 mongoose.connect(process.env.MONGODB_URI, {
   useNewUrlParser: true,
   useUnifiedTopology: true,
@@ -120,13 +128,16 @@ app.use('/auth', authRoutes);
 app.use('/matches', matchRoutes);
 app.use('/payments', paymentRoutes);
 app.use('/users', userRoutes);
+app.put('/admin/manage-users', (req, res) => {
+  res.status(200).json({ message: 'PUT /admin/manage-users route is working. Implement actual user management logic in src/routes/admin.js' });
+});
 app.use('/admin', adminRoutes);
 
 // Additional singular route mappings for frontend compatibility
 app.use('/user', userRoutes); // Maps /user/* to userRoutes
 
 // 404 handler
-app.use('*', (req, res) => {
+app.use((req, res) => {
   res.status(404).json({
     success: false,
     message: 'Route not found',

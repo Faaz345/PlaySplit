@@ -2,11 +2,11 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
-  signInWithPopup,
   signOut,
   onAuthStateChanged,
   updateProfile,
-  deleteUser
+  deleteUser,
+  getRedirectResult
 } from 'firebase/auth';
 import { auth, googleProvider } from '../config/firebase';
 import { apiHelpers, endpoints } from '../config/api';
@@ -125,30 +125,62 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // Google login
+  // Google login with popup fallback
   const loginWithGoogle = async () => {
     setIsLoggingIn(true);
     
     try {
-      // Sign in with Google popup
+      console.log('🚀 Starting Google authentication');
+      console.log('Current domain:', window.location.hostname);
+      console.log('Full URL:', window.location.href);
+      console.log('Firebase Auth instance:', auth);
+      console.log('Google Provider:', googleProvider);
+      
+      // Try popup first for better debugging
+      console.log('📍 Attempting popup authentication...');
+      const { signInWithPopup } = await import('firebase/auth');
+      
       const result = await signInWithPopup(auth, googleProvider);
+      console.log('✅ Popup authentication successful!');
+      
       const user = result.user;
+      console.log('User info:', {
+        email: user.email,
+        displayName: user.displayName,
+        uid: user.uid
+      });
       
       // Get Firebase ID token
       const idToken = await user.getIdToken();
+      console.log('🔑 Got Firebase ID token, length:', idToken.length);
       
-      // Check if user exists in backend
-      try {
-        const response = await apiHelpers.post(endpoints.auth.login, { idToken });
+          // Try to login with existing user
+          try {
+            console.log('🔄 Attempting backend login...');
+            console.log('🌐 Making request to endpoint:', endpoints.auth.login);
+            console.log('📡 Full API URL will be:', process.env.REACT_APP_API_URL + endpoints.auth.login);
+            const response = await apiHelpers.post(endpoints.auth.login, { idToken });
+            console.log('Backend login response:', response.data);
         
         if (response.data.success) {
           setUserProfile(response.data.data.user);
-          toast.success('Logged in with Google!');
+          toast.success(`Welcome back, ${response.data.data.user.name}!`);
+          console.log('✅ Login successful, navigating to dashboard...');
+          
+          // Navigate to dashboard after successful login
+          setTimeout(() => {
+            window.location.href = '/dashboard';
+          }, 1000);
+          
           return { success: true, user: response.data.data.user };
         }
       } catch (loginError) {
+        console.log('❌ Backend login failed, trying registration...');
+        console.error('Login error details:', loginError.response);
+        
         // If user doesn't exist, register them
         if (loginError.response?.status === 404) {
+          console.log('👤 Registering new user...');
           const registerResponse = await apiHelpers.post(endpoints.auth.register, {
             idToken,
             name: user.displayName,
@@ -157,24 +189,46 @@ export const AuthProvider = ({ children }) => {
             authProvider: 'google'
           });
           
+          console.log('Registration response:', registerResponse.data);
+          
           if (registerResponse.data.success) {
             setUserProfile(registerResponse.data.data.user);
-            toast.success('Welcome! Your account has been created.');
+            toast.success(`Welcome to PlaySplit, ${registerResponse.data.data.user.name}!`);
+            console.log('✅ Registration successful, navigating to dashboard...');
+            
+            // Navigate to dashboard after successful registration
+            setTimeout(() => {
+              window.location.href = '/dashboard';
+            }, 1000);
+            
             return { success: true, user: registerResponse.data.data.user };
           }
+        } else {
+          console.error('❌ Unexpected login error:', loginError);
+          toast.error('Login failed. Please try again.');
+          throw loginError;
         }
-        throw loginError;
       }
-    } catch (error) {
-      console.error('Google login error:', error);
       
-      let errorMessage = 'Google login failed';
-      if (error.code === 'auth/popup-closed-by-user') {
+    } catch (error) {
+      console.error('❌ Google authentication error:', error);
+      console.error('Error code:', error.code);
+      console.error('Error message:', error.message);
+      console.error('Full error object:', error);
+      
+      let errorMessage = 'Google authentication failed';
+      if (error.code === 'auth/unauthorized-domain') {
+        errorMessage = 'Domain not authorized. Please add this domain to Firebase authorized domains.';
+      } else if (error.code === 'auth/popup-closed-by-user') {
         errorMessage = 'Login cancelled';
       } else if (error.code === 'auth/popup-blocked') {
         errorMessage = 'Popup blocked. Please allow popups and try again';
+      } else if (error.code === 'auth/network-request-failed') {
+        errorMessage = 'Network error. Please check your connection.';
       } else if (error.response?.data?.message) {
         errorMessage = error.response.data.message;
+      } else if (error.message) {
+        errorMessage = error.message;
       }
       
       toast.error(errorMessage);
@@ -184,13 +238,17 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+
   // Logout
   const logout = async () => {
     try {
-      // Call backend logout
-      await apiHelpers.post(endpoints.auth.logout);
+      // Only call backend logout if user is authenticated
+      if (currentUser && userProfile) {
+        await apiHelpers.post(endpoints.auth.logout);
+      }
     } catch (error) {
       console.error('Backend logout error:', error);
+      // Don't show error for logout failures as it's not critical
     } finally {
       // Always sign out from Firebase
       await signOut(auth);
@@ -296,6 +354,81 @@ export const AuthProvider = ({ children }) => {
     };
     
     initializeApp();
+  }, []);
+
+  // Handle Google redirect result
+  useEffect(() => {
+    const handleRedirectResult = async () => {
+      try {
+        // Check if we're coming back from a redirect (look for URL parameters)
+        const urlParams = new URLSearchParams(window.location.search);
+        const hasAuthParams = urlParams.has('code') || urlParams.has('state') || window.location.hash.includes('access_token');
+        
+        if (hasAuthParams) {
+          console.log('🔄 Detected OAuth redirect parameters, processing...');
+        }
+        
+        const result = await getRedirectResult(auth);
+        if (result?.user) {
+          console.log('✅ Google login redirect successful for:', result.user.email);
+          setIsLoggingIn(true);
+          
+          const user = result.user;
+          const idToken = await user.getIdToken();
+          
+          // Try to login with existing user
+          try {
+            const response = await apiHelpers.post(endpoints.auth.login, { idToken });
+            if (response.data.success) {
+              setUserProfile(response.data.data.user);
+              toast.success(`Welcome back, ${response.data.data.user.name}!`);
+              console.log('Google login successful');
+              
+              // Navigate to dashboard after successful login
+              setTimeout(() => {
+                window.location.href = '/dashboard';
+              }, 1000);
+            }
+          } catch (loginError) {
+            console.log('User not found, registering new user...');
+            // If user doesn't exist, register them
+            if (loginError.response?.status === 404) {
+              const registerResponse = await apiHelpers.post(endpoints.auth.register, {
+                idToken,
+                name: user.displayName,
+                email: user.email,
+                phone: user.phoneNumber,
+                authProvider: 'google'
+              });
+              
+              if (registerResponse.data.success) {
+                setUserProfile(registerResponse.data.data.user);
+                toast.success(`Welcome to PlaySplit, ${registerResponse.data.data.user.name}!`);
+                console.log('Google registration successful');
+                
+                // Navigate to dashboard after successful registration
+                setTimeout(() => {
+                  window.location.href = '/dashboard';
+                }, 1000);
+              }
+            } else {
+              console.error('Login error:', loginError);
+              toast.error('Login failed. Please try again.');
+            }
+          }
+          
+          setIsLoggingIn(false);
+        } else {
+          console.log('No redirect result found');
+        }
+      } catch (error) {
+        console.error('Error handling redirect result:', error);
+        toast.error('Authentication error. Please try again.');
+        setIsLoggingIn(false);
+      }
+    };
+    
+    handleRedirectResult();
   }, []);
 
   // Auth state listener

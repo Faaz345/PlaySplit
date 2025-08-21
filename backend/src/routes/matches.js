@@ -91,16 +91,50 @@ router.post('/', [
 
 /**
  * @route   GET /api/matches
- * @desc    Get all active matches
+ * @desc    Get matches (public). By default returns active, upcoming matches.
+ *          Supports query params to expand results when needed:
+ *            - status: comma-separated statuses or 'all' to disable status filter
+ *            - includePast: 'true' to include past matches (disable dateTime >= now)
+ *            - limit, page: optional pagination (defaults to no pagination)
  * @access  Public
  */
 router.get('/', asyncHandler(async (req, res) => {
-  const matches = await Match.find({
-    status: { $in: ['open', 'started'] },
-    dateTime: { $gte: new Date() }
-  })
-  .populate('organizer', 'name profilePicture')
-  .sort({ dateTime: 1 });
+  const { status, includePast, limit, page } = req.query;
+
+  const filter = {};
+
+  // Status filtering: default to active statuses unless status=all
+  if (!status || status === 'active') {
+    filter.status = { $in: ['open', 'started'] };
+  } else if (status !== 'all') {
+    const allowed = ['draft', 'open', 'started', 'completed', 'cancelled', 'pending-details'];
+    const statuses = String(status)
+      .split(',')
+      .map(s => s.trim())
+      .filter(s => allowed.includes(s));
+    if (statuses.length) {
+      filter.status = { $in: statuses };
+    }
+  }
+
+  // Date filtering: default upcoming only unless includePast=true
+  if (includePast !== 'true') {
+    filter.dateTime = { $gte: new Date() };
+  }
+
+  const query = Match.find(filter)
+    .populate('organizer', 'name profilePicture')
+    .sort({ dateTime: 1 });
+
+  // Optional pagination
+  let matches;
+  if (limit && page) {
+    const lim = Math.max(1, parseInt(limit));
+    const pg = Math.max(1, parseInt(page));
+    matches = await query.skip((pg - 1) * lim).limit(lim);
+  } else {
+    matches = await query;
+  }
 
   res.json({
     success: true,

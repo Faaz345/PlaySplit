@@ -31,7 +31,7 @@ function App() {
     <HelmetProvider>
       <ErrorBoundary>
         <AuthProvider>
-          <Router>
+          <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <div className="min-h-screen bg-gradient-to-br from-grass-900 via-green-800 to-grass-700 relative overflow-hidden">
               {/* Background floating elements */}
               <FloatingElements />

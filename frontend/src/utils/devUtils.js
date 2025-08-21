@@ -128,6 +128,6 @@ export const shouldClearAuthOnStartup = () => {
     return true;
   }
 
-  // Default: clear auth data in development for fresh start
-  return true;
+  // Default: do NOT clear automatically; opt-in via env or URL param
+  return false;
 };
