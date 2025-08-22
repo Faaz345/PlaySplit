@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "nodemon server.js",
+    "build": "echo 'Backend build complete'",
+    "vercel-build": "echo 'Vercel build for serverless functions'",
     "test": "jest"
   },
   "keywords": [
