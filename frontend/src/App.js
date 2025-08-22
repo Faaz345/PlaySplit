@@ -21,8 +21,12 @@ const DashboardPage = React.lazy(() => import('./pages/DashboardPage'));
 const MatchesPage = React.lazy(() => import('./pages/MatchesPage'));
 const MatchDetailPage = React.lazy(() => import('./pages/MatchDetailPage'));
 const CreateMatchPage = React.lazy(() => import('./pages/CreateMatchPage'));
+const EditMatchPage = React.lazy(() => import('./pages/EditMatchPage'));
 const ProfilePage = React.lazy(() => import('./pages/ProfilePage'));
 const PaymentsPage = React.lazy(() => import('./pages/PaymentsPage'));
+const ContactPage = React.lazy(() => import('./pages/ContactPage'));
+const PrivacyPolicyPage = React.lazy(() => import('./pages/PrivacyPolicyPage'));
+const TermsOfServicePage = React.lazy(() => import('./pages/TermsOfServicePage'));
 const AdminDashboard = React.lazy(() => import('./pages/admin/AdminDashboard'));
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage'));
 
@@ -56,7 +60,11 @@ function App() {
                         <Route path="/" element={<HomePage />} />
                         <Route path="/login" element={<LoginPage />} />
                         <Route path="/register" element={<RegisterPage />} />
+                        <Route path="/contact" element={<ContactPage />} />
+                        <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                        <Route path="/terms" element={<TermsOfServicePage />} />
                         <Route path="/match/:id" element={<MatchDetailPage />} />
+                        <Route path="/matches/:id" element={<MatchDetailPage />} />
                         
                         {/* Protected routes */}
                         <Route path="/dashboard" element={
@@ -74,6 +82,12 @@ function App() {
                         <Route path="/create-match" element={
                           <ProtectedRoute>
                             <CreateMatchPage />
+                          </ProtectedRoute>
+                        } />
+                        
+                        <Route path="/edit-match/:id" element={
+                          <ProtectedRoute>
+                            <EditMatchPage />
                           </ProtectedRoute>
                         } />
                         

@@ -157,8 +157,26 @@ const requireMatchOrganizer = (req, res, next) => {
     });
   }
 
-  const isOrganizer = req.match.organizer.toString() === req.user._id.toString();
+  // Handle both populated and non-populated organizer field
+  let organizerId;
+  if (req.match.organizer && typeof req.match.organizer === 'object') {
+    // Organizer is populated, get the _id
+    organizerId = req.match.organizer._id || req.match.organizer.id;
+  } else {
+    // Organizer is just an ObjectId
+    organizerId = req.match.organizer;
+  }
+
+  const isOrganizer = organizerId && organizerId.toString() === req.user._id.toString();
   const isAdmin = req.user.role === 'admin';
+
+  console.log('Permission check:', {
+    organizerId: organizerId?.toString(),
+    userId: req.user._id.toString(),
+    isOrganizer,
+    isAdmin,
+    userRole: req.user.role
+  });
 
   if (!isOrganizer && !isAdmin) {
     return res.status(403).json({

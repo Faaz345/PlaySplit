@@ -315,38 +315,16 @@ const CreateMatchPage = () => {
             </div>
           </div>
 
-          {/* Payment Details */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-medium text-white/80 mb-2">
-                <FaRupeeSign className="inline mr-2" />
-                Cost per Player (₹)
-              </label>
-              <input
-                type="number"
-                name="costPerPlayer"
-                value={formData.costPerPlayer}
-                onChange={handleInputChange}
-                placeholder="e.g., 200"
-                min="0"
-                step="10"
-                className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-grass-400 focus:border-transparent transition-all duration-300"
-              />
+          {/* Pricing Info */}
+          <div className="glass p-4 rounded-xl border border-grass-400/30 bg-grass-400/5">
+            <div className="flex items-center mb-2">
+              <FaRupeeSign className="text-grass-400 mr-2" />
+              <h4 className="text-white font-semibold">Automatic Pricing</h4>
             </div>
-
-            <div className="flex items-center space-x-3 pt-8">
-              <input
-                type="checkbox"
-                id="paymentRequired"
-                name="paymentRequired"
-                checked={formData.paymentRequired}
-                onChange={handleInputChange}
-                className="w-5 h-5 bg-white/10 border border-white/20 rounded focus:ring-2 focus:ring-grass-400"
-              />
-              <label htmlFor="paymentRequired" className="text-white/80">
-                Require payment before joining
-              </label>
-            </div>
+            <p className="text-white/80 text-sm">
+              Match cost is automatically calculated at ₹800 per hour and will be split equally among all players who joined when the match starts.
+              Payment collection opens only after the match ends.
+            </p>
           </div>
 
           {/* Description */}

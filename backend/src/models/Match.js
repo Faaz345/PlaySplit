@@ -192,6 +192,12 @@ const matchSchema = new mongoose.Schema({
     actualLocation: { type: String },
     notes: { type: String }
   },
+  extensions: [{
+    additionalMinutes: { type: Number, required: true },
+    reason: { type: String, default: 'No reason provided' },
+    extendedAt: { type: Date, default: Date.now },
+    extendedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true }
+  }],
   players: [playerParticipationSchema],
   paymentSettings: {
     allowCashPayment: { type: Boolean, default: true },
@@ -296,12 +302,15 @@ matchSchema.pre('save', function(next) {
 matchSchema.methods.addPlayer = function(userId, amountToPay = null) {
   const existingPlayer = this.players.find(p => p.user.toString() === userId.toString());
   if (existingPlayer) {
-    if (existingPlayer.status === 'opted-out') {
+    if (existingPlayer.status === 'joined') {
+      throw new Error('You have already joined this match');
+    } else if (existingPlayer.status === 'opted-out' || existingPlayer.status === 'removed') {
+      // Allow re-joining if previously left or was removed
       existingPlayer.status = 'joined';
       existingPlayer.joinedAt = new Date();
       return existingPlayer;
     }
-    throw new Error('Player already joined');
+    throw new Error('Player already has a record in this match');
   }
 
   if (this.joinedPlayers.length >= this.maxPlayers) {

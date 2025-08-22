@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { FaFutbol, FaHeart, FaGithub, FaTwitter, FaInstagram } from 'react-icons/fa';
+import { FaFutbol, FaHeart, FaTwitter, FaInstagram } from 'react-icons/fa';
 
 const Footer = () => {
   const currentYear = new Date().getFullYear();
@@ -32,9 +32,9 @@ const Footer = () => {
               managing payments, and bringing players together on the turf.
             </p>
             <div className="flex items-center space-x-2 text-white/60 text-sm">
-              <span>Made with</span>
+              <span>Made by Football Lover</span>
               <FaHeart className="text-red-400 animate-pulse" />
-              <span>for football lovers</span>
+              <span>for Football Lovers</span>
             </div>
           </div>
 
@@ -46,7 +46,7 @@ const Footer = () => {
                 { label: 'Home', href: '/' },
                 { label: 'How it Works', href: '#features' },
                 { label: 'Pricing', href: '#pricing' },
-                { label: 'Contact', href: '#contact' },
+                { label: 'Contact', href: '/contact' },
                 { label: 'Privacy Policy', href: '/privacy' },
                 { label: 'Terms of Service', href: '/terms' }
               ].map((link, index) => (
@@ -70,17 +70,16 @@ const Footer = () => {
           <div className="space-y-4">
             <h3 className="text-lg font-semibold text-white">Connect With Us</h3>
             <div className="space-y-2 text-sm text-white/60">
-              <p>📧 support@playsplit.com</p>
-              <p>📱 +1 (555) 123-4567</p>
-              <p>📍 Football Street, Sports City</p>
+              <p>📧 help.playsplit@gmail.com</p>
+              <p>📱 +91-8756978802</p>
+              <p>📍 Casa Rio, Palava City</p>
             </div>
             
             {/* Social Media Links */}
             <div className="flex space-x-4 pt-2">
               {[
-                { Icon: FaGithub, href: 'https://github.com/playsplit', label: 'GitHub' },
                 { Icon: FaTwitter, href: 'https://twitter.com/playsplit', label: 'Twitter' },
-                { Icon: FaInstagram, href: 'https://instagram.com/playsplit', label: 'Instagram' }
+                { Icon: FaInstagram, href: 'https://www.instagram.com/faazzst?igsh=b2ljaG1wNDQ1cHIw&utm_source=qr', label: 'Instagram' }
               ].map(({ Icon, href, label }) => (
                 <motion.a
                   key={label}

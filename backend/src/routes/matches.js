@@ -11,8 +11,8 @@ const { authenticateToken, optionalAuth, requireMatchOrganizer } = require('../m
 const loadMatch = asyncHandler(async (req, res, next) => {
   const matchId = req.params.matchId;
   const match = await Match.findOne({ matchId })
-    .populate('organizer', 'name email profilePicture')
-    .populate('players.user', 'name email profilePicture');
+    .populate('organizer', 'name email profilePicture firebaseUid phone')
+    .populate('players.user', 'name email profilePicture firebaseUid');
 
   if (!match) {
     return res.status(404).json({
@@ -59,7 +59,7 @@ router.post('/', [
   
   // Set default values for quick matches
   if (matchData.isQuickMatch) {
-    matchData.status = 'started'; // Quick matches start immediately
+    matchData.status = 'open'; // Quick matches start as open, organizer can start them manually
     matchData.dateTime = matchData.dateTime || new Date(); // Use provided dateTime or current time
     matchData.title = matchData.title || `Quick Match`;
     
@@ -193,20 +193,31 @@ router.delete('/:matchId', [
   loadMatch,
   requireMatchOrganizer
 ], asyncHandler(async (req, res) => {
-  req.match.status = 'cancelled';
-  await req.match.save();
+  // Check if match has players - if so, cancel instead of delete
+  if (req.match.players && req.match.players.length > 0) {
+    req.match.status = 'cancelled';
+    await req.match.save();
 
-  // Notify players about cancellation (implementation needed)
-  const io = req.app.get('io');
-  io.to(`match-${req.match.matchId}`).emit('matchCancelled', { 
-    matchId: req.match.matchId, 
-    message: 'This match has been cancelled by the organizer.'
-  });
+    // Notify players about cancellation
+    const io = req.app.get('io');
+    io.to(`match-${req.match.matchId}`).emit('matchCancelled', { 
+      matchId: req.match.matchId, 
+      message: 'This match has been cancelled by the organizer.'
+    });
 
-  res.json({
-    success: true,
-    message: 'Match cancelled successfully'
-  });
+    res.json({
+      success: true,
+      message: 'Match cancelled successfully (players were notified)'
+    });
+  } else {
+    // No players joined, safe to actually delete
+    await Match.findByIdAndDelete(req.match._id);
+    
+    res.json({
+      success: true,
+      message: 'Match deleted successfully'
+    });
+  }
 }));
 
 /**
@@ -330,6 +341,136 @@ router.post('/:matchId/start', [
     success: true,
     message: 'Match started successfully',
     data: { match }
+  });
+}));
+
+/**
+ * @route   POST /api/matches/:matchId/end
+ * @desc    End/complete a match
+ * @access  Private (Organizer/Admin only)
+ */
+router.post('/:matchId/end', [
+  authenticateToken,
+  param('matchId').notEmpty(),
+  loadMatch,
+  requireMatchOrganizer
+], asyncHandler(async (req, res) => {
+  const { match } = req;
+
+  // Only allow ending started matches
+  if (match.status !== 'started') {
+    return res.status(400).json({
+      success: false,
+      message: 'Only a started match can be ended'
+    });
+  }
+
+  // For quick matches, set status to pending-details for admin to fill details
+  if (match.isQuickMatch) {
+    match.status = 'pending-details';
+    match.quickMatchData.actualEndTime = new Date();
+    match.quickMatchData.actualDuration = Math.round((new Date() - match.dateTime) / 60000); // in minutes
+  } else {
+    match.status = 'completed';
+  }
+  
+  await match.save();
+
+  // Only update player stats for non-quick matches or quick matches with completed details
+  if (!match.isQuickMatch) {
+    const playerIds = match.players
+      .filter(p => p.status === 'joined')
+      .map(p => p.user);
+    
+    await User.updateMany(
+      { _id: { $in: playerIds } },
+      { $inc: { 'stats.matchesPlayed': 1 } }
+    );
+  }
+
+  const io = req.app.get('io');
+  const message = match.isQuickMatch 
+    ? 'Match ended! Admin will now set the final details and costs.'
+    : 'The match has ended. Thanks for playing!';
+    
+  io.to(`match-${match.matchId}`).emit('matchCompleted', {
+    matchId: match.matchId,
+    message
+  });
+
+  res.json({
+    success: true,
+    message: match.isQuickMatch ? 'Quick match ended. Please complete match details.' : 'Match ended successfully',
+    data: { match }
+  });
+}));
+
+/**
+ * @route   POST /api/matches/:matchId/extend
+ * @desc    Extend match duration
+ * @access  Private (Organizer/Admin only)
+ */
+router.post('/:matchId/extend', [
+  authenticateToken,
+  param('matchId').notEmpty(),
+  loadMatch,
+  requireMatchOrganizer,
+  body('additionalMinutes').isInt({ min: 5, max: 120 }).withMessage('Additional minutes must be between 5 and 120')
+], asyncHandler(async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({
+      success: false,
+      message: 'Validation failed',
+      errors: errors.array()
+    });
+  }
+
+  const { match } = req;
+  const { additionalMinutes, reason } = req.body;
+
+  // Only allow extending started matches
+  if (match.status !== 'started') {
+    return res.status(400).json({
+      success: false,
+      message: 'Only started matches can be extended'
+    });
+  }
+
+  // Add to match duration
+  match.duration += additionalMinutes;
+  
+  // Store extension history
+  if (!match.extensions) {
+    match.extensions = [];
+  }
+  
+  match.extensions.push({
+    additionalMinutes,
+    reason: reason || 'No reason provided',
+    extendedAt: new Date(),
+    extendedBy: req.user._id
+  });
+  
+  await match.save();
+
+  const io = req.app.get('io');
+  io.to(`match-${match.matchId}`).emit('matchExtended', {
+    matchId: match.matchId,
+    additionalMinutes,
+    newDuration: match.duration,
+    reason: reason || 'No reason provided',
+    message: `Match extended by ${additionalMinutes} minutes. New duration: ${match.duration} minutes.`
+  });
+
+  res.json({
+    success: true,
+    message: `Match extended by ${additionalMinutes} minutes`,
+    data: { 
+      match,
+      newDuration: match.duration,
+      additionalMinutes
+    }
   });
 }));
 
