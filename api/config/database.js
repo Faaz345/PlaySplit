@@ -13,7 +13,7 @@ const connectToDatabase = async () => {
 
   if (!cached.promise) {
     const opts = {
-      bufferCommands: false
+      // Remove deprecated options for Vercel serverless compatibility
     };
 
     const mongoUri = process.env.MONGODB_URI;
