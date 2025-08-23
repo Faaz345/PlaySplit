@@ -70,10 +70,7 @@ const connectToDatabase = async () => {
 
   try {
     const connection = await mongoose.connect(process.env.MONGODB_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-      bufferCommands: false,
-      bufferMaxEntries: 0,
+      // Remove deprecated options for Vercel serverless compatibility
       maxPoolSize: 10,
       serverSelectionTimeoutMS: 5000,
     });
@@ -87,8 +84,14 @@ const connectToDatabase = async () => {
   }
 };
 
-// Connect to database before handling requests
+// Connect to database before handling requests (skip for health/debug endpoints)
 app.use(async (req, res, next) => {
+  // Skip database connection for health and debug endpoints
+  const skipDbPaths = ['/health', '/api/health', '/api/debug', '/', '/api'];
+  if (skipDbPaths.includes(req.path)) {
+    return next();
+  }
+  
   try {
     await connectToDatabase();
     next();
@@ -152,6 +155,30 @@ app.get('/health', (req, res) => {
     message: 'PlaySplit API is running',
     timestamp: new Date().toISOString(),
     version: '3.0'
+  });
+});
+
+// API Health check endpoint
+app.get('/api/health', (req, res) => {
+  res.status(200).json({
+    status: 'OK',
+    message: 'PlaySplit API is running',
+    timestamp: new Date().toISOString(),
+    version: '3.0',
+    mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
+  });
+});
+
+// Debug endpoint
+app.get('/api/debug', (req, res) => {
+  res.json({
+    status: 'Debug endpoint working',
+    env: process.env.NODE_ENV,
+    timestamp: new Date().toISOString(),
+    origin: req.headers.origin,
+    userAgent: req.headers['user-agent'],
+    mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    mongodbState: mongoose.connection.readyState
   });
 });
 

@@ -49,10 +49,12 @@ app.use(limiter);
 
 // CORS configuration
 app.use(cors({
-  origin: process.env.CLIENT_URL || "http://localhost:3000",
+  origin: process.env.NODE_ENV === 'production' 
+    ? [process.env.FRONTEND_URL, process.env.CLIENT_URL, 'https://playsplit.vercel.app']
+    : ['http://localhost:3000', 'http://localhost:3001'],
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization']
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
 // Special middleware for Razorpay webhook (needs raw body)
@@ -69,10 +71,9 @@ app.use('/admin', authenticateToken);
 app.use('/users', authenticateToken);
 app.use('/user', authenticateToken);
 
-// API Routes
+// MongoDB Connection
 mongoose.connect(process.env.MONGODB_URI, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
+  // Remove deprecated options for Vercel serverless compatibility
 })
 .then(() => {
   console.log('✅ Connected to MongoDB Atlas');
@@ -113,6 +114,39 @@ app.get('/health', (req, res) => {
     message: 'PlaySplit API is running',
     timestamp: new Date().toISOString(),
     version: '1.0.0'
+  });
+});
+
+// API Health check endpoint
+app.get('/api/health', (req, res) => {
+  res.status(200).json({
+    status: 'OK',
+    message: 'PlaySplit API is running',
+    timestamp: new Date().toISOString(),
+    version: '1.0.0',
+    mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
+  });
+});
+
+// Debug endpoint
+app.get('/api/debug', (req, res) => {
+  res.json({
+    status: 'Debug endpoint working',
+    env: process.env.NODE_ENV,
+    timestamp: new Date().toISOString(),
+    origin: req.headers.origin,
+    userAgent: req.headers['user-agent'],
+    mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+    mongodbState: mongoose.connection.readyState
+  });
+});
+
+// Root endpoint
+app.get('/', (req, res) => {
+  res.json({
+    message: 'PlaySplit API is running',
+    status: 'OK',
+    timestamp: new Date().toISOString()
   });
 });
 
